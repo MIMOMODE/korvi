@@ -66,10 +66,10 @@ static class SetupPackage
     static void CheckIdentity(JsonElement manifest,SetupBrowser target){
         if(manifest.GetProperty("manifest_version").GetInt32()!=3)
             throw new InvalidDataException("Expected a Manifest V3 extension.");
-        if(target==SetupBrowser.Firefox){
+        if(target.IsGecko()){
             if(manifest.GetProperty("browser_specific_settings").GetProperty("gecko").GetProperty("id").GetString()!=Bridge.FirefoxId ||
                manifest.GetProperty("background").GetProperty("scripts")[0].GetString()!="src/launch.js")
-                throw new InvalidDataException("This folder contains a different Firefox add-on.");
+                throw new InvalidDataException($"This folder contains a different {target} add-on.");
             return;
         }
         var hash=SHA256.HashData(manifest.GetProperty("key").GetBytesFromBase64());
@@ -100,7 +100,7 @@ static class SetupPackage
         using var stream=Embedded();
         var files=Read(stream);
         string folder=target.Folder();
-        string other=target==SetupBrowser.Firefox?"extension/":"firefox/";
+        string other=target.IsGecko()?"extension/":"firefox/";
         foreach(var name in files.Keys.Where(n=>n.StartsWith(other,StringComparison.Ordinal)).ToArray())files.Remove(name);
         Guard.SafeDirectory(root);
         string exe="bin/Korvi.Manager.exe";

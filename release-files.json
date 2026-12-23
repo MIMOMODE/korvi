@@ -1,6 +1,6 @@
 {
   "name": "Korvi",
-  "version": "1.1",
+  "version": "1.2",
   "files": {
     "_locales/ar/messages.json": "e4ce13c94c8f3ab0f5b07fe3330a1d9d636dd37c21090c73836b4aee4af30f86",
     "_locales/en/messages.json": "ec708c2f86ddf034e44cf861ddf17b076dd5d72485a9265ea818b033d9d58ea5",
@@ -12,7 +12,7 @@
     "assets/mark.svg": "7ce96493273cb3f6807694675f29ba261144c0578fc20576146254bf2eacddb8",
     "assets/volumes.svg": "6ea5d47f87653368aec392577e4b6763ab673d1b9602ea900a40aec71f2c4c89",
     "index.html": "b11c4ec04298d7da782a51a1ca7a4a00e18c493d7ccdabaf9b850b3f7ba9e741",
-    "manifest.json": "ac8acd73d59252d73af46eca6623093bad0394588b854979affdcc9ee9058128",
+    "manifest.json": "03280ad868fa520770bc9084de626ae0216fd96951ca12567c40376c82e0a8c6",
     "src/core/article-resolver.js": "6e07e607a3ffec96d0098b47e3cac9a07f7fbbae5e3be7b9e4365a4c7d17a0bc",
     "src/core/browser-torrent.js": "a2c9a5610c09fa47c9e60e5e575ecc5ad445b965e0ce515565da175ab17688db",
     "src/core/catalog.js": "0cc20ab7e34f471927a64bea99903c14fe0dfd14a3b1a54899e6b7e4aa932912",

@@ -20,18 +20,19 @@ static class Bridge
 
     public const string FirefoxId="korvi@mimomode.github.io";
     public const string FirefoxManifest=Host+".json";
-    internal static string HostName(SetupBrowser target)=>target==SetupBrowser.Firefox?FirefoxManifest:"native.json";
+    internal static string HostName(SetupBrowser target)=>target.IsGecko()?FirefoxManifest:"native.json";
     static string Manifest(SetupBrowser target)=>Path.Combine(Home,HostName(target));
 
-    // Opera on Windows shares Chrome's native host registry. Retain the Edge and Chromium integrations.
+    // Opera and Brave use Chrome's Windows registration. Zen uses Mozilla's.
+    // Preserve the existing Edge and Chromium registrations for Chrome installs.
     internal static string[] Registrations(SetupBrowser target)=>target switch{
         SetupBrowser.Chrome=>[@"Software\Google\Chrome",@"Software\Microsoft\Edge",@"Software\Chromium"],
-        SetupBrowser.Opera=>[@"Software\Google\Chrome"],
-        SetupBrowser.Firefox=>[@"Software\Mozilla"],
+        SetupBrowser.Opera or SetupBrowser.Brave=>[@"Software\Google\Chrome"],
+        SetupBrowser.Firefox or SetupBrowser.Zen=>[@"Software\Mozilla"],
         _=>throw new ArgumentOutOfRangeException(nameof(target))
     };
 
-    // Firefox passes the native manifest path and add-on ID. Chromium passes an origin.
+    // Gecko passes the native manifest path and add-on ID. Chromium passes an origin.
     internal static bool IsFirefoxHost(string[] args)=>args.Length==2 &&
         string.Equals(args[0],Manifest(SetupBrowser.Firefox),StringComparison.OrdinalIgnoreCase) && args[1]==FirefoxId;
 
@@ -47,7 +48,7 @@ static class Bridge
         if(AutoLaunch) AutoLaunch=false;
     }
 
-    internal static byte[] HostFile(string executable,SetupBrowser target)=>target==SetupBrowser.Firefox
+    internal static byte[] HostFile(string executable,SetupBrowser target)=>target.IsGecko()
         ?JsonSerializer.SerializeToUtf8Bytes(new {
             name=Host,description="Korvi Manager",path=executable,type="stdio",allowed_extensions=new[]{FirefoxId}
         })

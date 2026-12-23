@@ -1,5 +1,25 @@
 # Korvi test results
 
+## 1.2 release checks
+
+The Windows suite passed 151 extension tests and 306 desktop assertions. The UI checks covered five browser choices, guide text, the copied path and missing-browser recovery. Separate installation checks covered clean installs, switching browser families and preserving both native host manifests.
+
+The 1.2 popup passed the offline Chromium checks for four sample files, the queue and all three languages. Zen loaded the 1.2 add-on and displayed the popup in a temporary profile. The installer and suite passed project signature and SHA-256 verification.
+
+### Browser compatibility
+
+The following checks used the development build with the five-browser picker. Each browser package in 1.2 matched that build except for the manifest version and the file inventory.
+
+| Test | Result |
+| --- | --- |
+| Brave 1.101.68 | The installer reached the visible Extensions page with its toolbar both on a cold start and in an existing session. The packaged extension loaded with its pinned ID, registered the page action and displayed the settings in English and Arabic. |
+| Zen 1.25.1b | Setup found the installed browser and supplied the temporary add-on page and manifest. Zen loaded the unmodified package with its pinned ID. A test copy with a popup helper checked the page action, English layout and right-to-left Arabic layout. |
+| Windows native messaging | Both browsers exchanged a status request with a temporary test host restricted to Korvi. Brave used the Chrome registration and Zen used Mozilla’s. The test removed both entries. No live download was started. |
+| Regression checks | Chrome and Opera GX opened Extensions with the browser closed and running. Firefox loaded the temporary add-on and passed the popup checks. |
+| Signed build | All 47 files in each browser package matched the tested payload and the signed local suite. The installer signature and SHA-256 verified. |
+
+The tests used isolated profiles. Zen and Firefox ran headlessly.
+
 ## 1.1 release checks
 
 The release build was tested on Windows x64 with Node.js 24.20.0 and .NET SDK 10.0.405. [Reproduce the build](RELEASING.md) or [try the sample download](../README.md#try-a-small-download).

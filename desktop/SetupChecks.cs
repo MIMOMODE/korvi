@@ -10,7 +10,7 @@ static partial class Checks
 {
     static async Task CheckSetup(string parent){
         var root=Path.Combine(parent,"Korvi setup é & tests","Korvi");
-        var source=Path.Combine(parent,"Korvi-Manager-v1.1-setup (2).exe");
+        var source=Path.Combine(parent,"Korvi-Manager-v1.2-setup (2).exe");
         var folder=Path.Combine(root,"extension");
         var manifest=Path.Combine(folder,"manifest.json");
         var exe=Path.Combine(root,"bin","Korvi.Manager.exe");
@@ -18,7 +18,7 @@ static partial class Checks
         var saved=Path.Combine(root,"data","library.v2");
         var marker=Path.Combine(folder,"user.txt");
         File.WriteAllText(source,"manager fixture");
-        Expect(SetupPackage.IsInstaller(source) && SetupPackage.IsInstaller("Korvi-Manager-v1.1-setup.exe") &&
+        Expect(SetupPackage.IsInstaller(source) && SetupPackage.IsInstaller("Korvi-Manager-v1.2-setup.exe") &&
             !SetupPackage.IsInstaller("Korvi.Manager.exe") && !SetupPackage.IsInstaller("other-setup.exe.txt"),"Installer detects duplicate download filenames");
         int registrations=0;
         SetupPackage.InstallInto(root,source,()=>registrations++);
@@ -92,12 +92,17 @@ static partial class Checks
         Expect(BrowserSetup.SameAddress(Uri.UnescapeDataString(retryUrl),retryUrl) &&
             !BrowserSetup.SameAddress(guideUrl.AbsoluteUri,retryUrl) &&
             !BrowserSetup.SameAddress(retryUrl+"x",retryUrl),"Never navigate a previous or edited Opera guide");
-        Expect(BrowserSetup.IsOperaExtensions(SetupBrowser.Opera.Address()) && BrowserSetup.IsOperaExtensions("chrome://extensions") &&
-            BrowserSetup.IsOperaExtensions("chrome://extensions/") && BrowserSetup.IsOperaExtensions("opera://extensions"),
-            "Recognize Opera’s committed Extensions address in both display formats");
-        Expect(!BrowserSetup.IsOperaExtensions(null) && !BrowserSetup.IsOperaExtensions(retryUrl) &&
-            !BrowserSetup.IsOperaExtensions("https://extensions/") && !BrowserSetup.IsOperaExtensions("opera://extensions.example.org/") &&
-            !BrowserSetup.IsOperaExtensions("chrome://extensions/other"),"Reject guide pages, lookalike addresses and unrelated tabs");
+        foreach(var browser in new[]{SetupBrowser.Opera,SetupBrowser.Brave,SetupBrowser.Chrome}){
+            Expect(browser.IsExtensionsAddress(browser.Address()) && browser.IsExtensionsAddress(browser.Address()[..^1]) &&
+                browser.IsExtensionsAddress("chrome://extensions/") && browser.IsExtensionsAddress("chrome://extensions"),
+                $"Recognize {browser} Extensions with either display format");
+            Expect(!browser.IsExtensionsAddress(null) && !browser.IsExtensionsAddress(retryUrl) &&
+                !browser.IsExtensionsAddress("https://extensions/") &&
+                !browser.IsExtensionsAddress(browser.Address()[..^1]+".example.org/") &&
+                !browser.IsExtensionsAddress("chrome://extensions/other"),$"Reject unrelated {browser} tabs");
+        }
+        Expect(!SetupBrowser.Brave.IsExtensionsAddress("opera://extensions/") &&
+            !SetupBrowser.Zen.IsExtensionsAddress("chrome://extensions/"),"Do not mix browser addresses");
         await Reject(()=>BrowserSetup.Launch(SetupBrowser.Opera,root,operaExe,new CancellationToken(true),
             info=>{launches.Add(info);return true;}),"Cancelled setup prevents opening Opera");
         Expect(launches.Count==2,"Cancelled launch created no additional browser window");
@@ -111,6 +116,66 @@ static partial class Checks
         SetupPackage.InstallInto(ffRoot,source,()=>{},SetupBrowser.Firefox);
         Expect(File.Exists(Path.Combine(operaPath,"manifest.json")) && File.Exists(Path.Combine(ffRoot,"bin","native.json")) &&
             File.Exists(fx),"Returning to Firefox preserves Chromium setup");
+
+        // A clean installation must use exactly one family. Switching families must
+        // preserve both manifests and keep the same manager and add-on identities.
+        foreach(var target in new[]{SetupBrowser.Brave,SetupBrowser.Zen}){
+            bool zen=target==SetupBrowser.Zen;
+            var fresh=Path.Combine(parent,target+" fresh & local");
+            int calls=0;
+            SetupPackage.InstallInto(fresh,source,()=>calls++,target);
+            string selected=target.Selection(fresh);
+            string expected=zen?Path.Combine(fresh,"firefox","manifest.json"):Path.Combine(fresh,"extension");
+            string nativeFile=Path.Combine(fresh,"bin",zen?Bridge.FirefoxManifest:"native.json");
+            string other=zen?"extension":"firefox";
+            Expect(calls==1 && selected==expected && File.Exists(nativeFile) &&
+                !Directory.Exists(Path.Combine(fresh,other)) &&
+                !File.Exists(Path.Combine(fresh,"bin",zen?"native.json":Bridge.FirefoxManifest)),
+                $"{target} installs only the correct browser family");
+            string browserManifest=zen?selected:Path.Combine(selected,"manifest.json");
+            Expect(File.ReadAllBytes(browserManifest).AsSpan().SequenceEqual(File.ReadAllBytes(zen?fx:manifest)),
+                $"{target} uses the pinned extension with the correct background script");
+            using var config=JsonDocument.Parse(File.ReadAllBytes(nativeFile));
+            var host=config.RootElement;
+            var allowed=host.GetProperty(zen?"allowed_extensions":"allowed_origins");
+            Expect(allowed.GetArrayLength()==1 && allowed[0].GetString()==(zen?Bridge.FirefoxId:Bridge.Origin) &&
+                !host.TryGetProperty(zen?"allowed_origins":"allowed_extensions",out _) &&
+                host.GetProperty("path").GetString()==Path.Combine(fresh,"bin","Korvi.Manager.exe") &&
+                Bridge.Registrations(target).SequenceEqual([zen?@"Software\Mozilla":@"Software\Google\Chrome"]),
+                $"{target} native manifest pins only Korvi and uses the correct Windows registration");
+            string guide=File.ReadAllText(Path.Combine(fresh,target.Guide()));
+            Expect(guide.Contains("Add Korvi to "+target) && guide.Contains(zen?"about:debugging#/runtime/this-firefox":"brave://extensions/") &&
+                guide.Contains(zen?"Load Temporary Add-on":"Load unpacked") && guide.Contains("manifest.json")==zen &&
+                guide.Contains(System.Net.WebUtility.HtmlEncode(selected)) && guide.Contains("restart")==zen,
+                $"{target} guide explains the correct page, path and lifetime");
+            string program=Path.Combine(parent,zen?"zen.exe":"brave.exe");
+            var attempts=new List<System.Diagnostics.ProcessStartInfo>();
+            Expect(!await BrowserSetup.Launch(target,fresh,program,default,psi=>{attempts.Add(psi);return false;}),
+                $"{target} launch failure leaves manual setup available");
+            var start=attempts.Single();
+            Expect(start.FileName==program && !start.UseShellExecute && start.ArgumentList.Count==2 &&
+                start.ArgumentList[0]==(zen?"-new-window":"--new-window"),$"{target} opens only its own executable");
+            if(zen){
+                Expect(start.ArgumentList[1]=="about:debugging#/runtime/this-firefox" &&
+                    await BrowserSetup.Launch(target,fresh,program,default,_=>true),"Zen opens the temporary add-on page directly");
+            }else{
+                var guideUri=new Uri(start.ArgumentList[1]);
+                Expect(guideUri.IsFile && guideUri.LocalPath==Path.Combine(fresh,"Brave setup.html") &&
+                    Guid.TryParseExact(guideUri.Fragment[1..],"N",out _),"Brave starts with a unique local guide URL");
+            }
+            await Reject(()=>BrowserSetup.Launch(target,fresh,program,new CancellationToken(true),
+                psi=>{attempts.Add(psi);return true;}),$"Cancel {target} launch before creating a window");
+            Expect(attempts.Count==1,$"Cancelled {target} launch does not start a process");
+            var same=zen?SetupBrowser.Firefox:SetupBrowser.Chrome;
+            var alternate=zen?SetupBrowser.Brave:SetupBrowser.Zen;
+            SetupPackage.InstallInto(fresh,source,()=>{},same);
+            SetupPackage.InstallInto(fresh,source,()=>{},alternate);
+            SetupPackage.InstallInto(fresh,source,()=>{},target);
+            Expect(target.Selection(fresh)==same.Selection(fresh) &&
+                File.Exists(Path.Combine(fresh,other,"manifest.json")) &&
+                File.Exists(Path.Combine(fresh,"bin",zen?"native.json":Bridge.FirefoxManifest)) &&
+                File.Exists(nativeFile) && File.Exists(browserManifest),$"Reinstalling {target} preserves the other browser family");
+        }
 
         Directory.CreateDirectory(Path.GetDirectoryName(saved)!);
         File.WriteAllText(saved,"user settings and queue");

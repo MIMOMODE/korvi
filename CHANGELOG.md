@@ -1,5 +1,12 @@
 # Release history
 
+## 1.2 · Brave and Zen support
+
+[Download Korvi 1.2](https://github.com/MIMOMODE/korvi/releases/tag/v1.2) · [Release notes and verification](docs/RELEASE-1.2.md)
+
+- Choose Brave or Zen in Windows setup. Brave opens Extensions and uses the Chromium folder. Zen opens the temporary add-on page and uses the Firefox manifest.
+- Keep each browser family’s native messaging registration and add-on files when switching browsers.
+
 ## 1.1 · Grouped downloads and queue confirmation
 
 [Download Korvi 1.1](https://github.com/MIMOMODE/korvi/releases/tag/v1.1) · [Release notes and verification](docs/RELEASE-1.1.md)

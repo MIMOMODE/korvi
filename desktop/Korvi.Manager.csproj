@@ -8,8 +8,8 @@
     <AssemblyTitle>Korvi Manager</AssemblyTitle>
     <Product>Korvi Manager</Product>
     <Company>MIMOMODE</Company>
-    <Version>1.1.0</Version>
-    <InformationalVersion>1.1</InformationalVersion>
+    <Version>1.2.0</Version>
+    <InformationalVersion>1.2</InformationalVersion>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>

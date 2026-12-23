@@ -88,17 +88,17 @@ internal sealed class SetupWindow:Form
     void SelectTarget(){
         if(installing || Installed || browser.SelectedItem is not SetupBrowser target)return;
         selected=target;
-        summary.Text=target==SetupBrowser.Firefox?"Firefox temporary add-on":target+" extension";
+        summary.Text=target.IsGecko()?$"{target} temporary add-on":target+" extension";
         description.Text=target switch {
-            SetupBrowser.Firefox=>"You’ll need to load it again after restarting Firefox.",
+            _ when target.IsGecko()=>$"You’ll need to load it again after restarting {target}.",
             SetupBrowser.Opera=>"Works with Opera and Opera GX. You load the folder.",
-            _=>"Setup saves the files and opens Chrome. You load the folder."
+            _=>$"Setup saves the files and opens {target}. You load the folder."
         };
         confirm.Text=confirm.AccessibleName=$"Install and open {target}";
         launch.Text=launch.AccessibleName="Open "+target;
         heading.Text="Add Korvi to "+target;
         path.Text=target.Selection(root);
-        path.AccessibleName=target==SetupBrowser.Firefox?"Firefox manifest file":"Extension folder";
+        path.AccessibleName=target.IsGecko()?$"{target} manifest file":"Extension folder";
         var instructions=target.Steps();
         for(int i=0;i<steps.Length;i++)steps[i].Text=instructions[i];
         note.Text=target.Note();
@@ -165,7 +165,7 @@ internal sealed class SetupWindow:Form
         bool opened=false;
         try{
             // Launching a browser is optional. The installation has already committed.
-            if(selected==SetupBrowser.Chrome)TopMost=true;
+            if(selected is SetupBrowser.Chrome or SetupBrowser.Brave)TopMost=true;
             opened=await open(selected,closing.Token);
         }catch(OperationCanceledException) when(closing.IsCancellationRequested){
             return;

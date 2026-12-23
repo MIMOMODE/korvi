@@ -1,12 +1,14 @@
-# <img src="assets/mark.svg" width="46" height="46" alt="" align="absmiddle"> Korvi 1.1
+# <img src="assets/mark.svg" width="46" height="46" alt="" align="absmiddle"> Korvi 1.2
 
-**Queue pages in Chrome, Opera or Firefox. Manage the downloads on Windows.** Korvi finds file links, groups the parts by title and sends your selection to Korvi Manager or JDownloader 2. The extension supports English, French and Arabic.
+**Queue pages in Chrome, Opera, Firefox, Brave or Zen. Manage the downloads on Windows.** Korvi finds file links, groups the parts by title and sends your selection to Korvi Manager or JDownloader 2. The extension supports English, French and Arabic.
 
-**[Download the Windows installer · x64](https://github.com/MIMOMODE/korvi/releases/download/v1.1/Korvi-Manager-v1.1-setup.exe)** · [Release notes and verification](https://github.com/MIMOMODE/korvi/releases/tag/v1.1) · [User guide](docs/GUIDE.md) · [Français](docs/LIS-MOI.txt) · [العربية](docs/README.txt)
+**[Download the Windows installer · x64](https://github.com/MIMOMODE/korvi/releases/download/v1.2/Korvi-Manager-v1.2-setup.exe)** · [Release notes and verification](https://github.com/MIMOMODE/korvi/releases/tag/v1.2) · [User guide](docs/GUIDE.md) · [Français](docs/LIS-MOI.txt) · [العربية](docs/README.txt)
 
 ![Korvi Manager showing a collapsed batch alongside a single download](docs/manager.png)
 
-**New in 1.1** — Click the arrow beside a batch to see its files. Drag from empty space to select several rows, or hold Ctrl while dragging to extend the selection. [See the expanded view](docs/GUIDE.md#download-controls).
+**New in 1.2** — Choose **Brave** or **Zen** in the installer. Brave loads the extension folder. Zen loads a temporary add-on that you need to reload after each browser restart. [See both setup screens](docs/GUIDE.md#install-the-windows-suite).
+
+Click the arrow beside a batch to see its files. Drag from empty space to select several rows, or hold Ctrl while dragging to extend the selection. [See the expanded view](docs/GUIDE.md#download-controls).
 
 *The screenshots use fictional titles and sample progress. For measured speeds, CPU and memory use, see the [benchmark results](docs/BENCHMARKS.md).*
 
@@ -17,25 +19,28 @@
 
 ## Install Korvi on Windows
 
-**Upgrading from 1.0?** Let active downloads finish or pause them. Exit Manager from the tray, run the new installer for the same browser and reload Korvi on the extensions page. Your settings and download library stay in place.
+**Upgrading from 1.0 or 1.1?** Let active downloads finish or pause them. Exit Manager from the tray, run the new installer for the same browser and reload Korvi on the extensions page. Your settings and download library stay in place.
 
-**[Download Korvi for Windows x64](https://github.com/MIMOMODE/korvi/releases/download/v1.1/Korvi-Manager-v1.1-setup.exe)**. This single EXE includes Korvi Manager and the browser extension. You can delete the installer after setup.
+**[Download Korvi for Windows x64](https://github.com/MIMOMODE/korvi/releases/download/v1.2/Korvi-Manager-v1.2-setup.exe)**. This single EXE includes Korvi Manager and the browser extension. You can delete the installer after setup.
 
 1. Exit any running Korvi Manager from the tray. [Verify the installer](docs/GUIDE.md#verify-a-download) and run it.
-2. Choose **Chrome**, **Opera** or **Firefox** in the **Browser** dropdown. Click **Install and open** for that browser.
+2. Choose **Chrome**, **Opera**, **Firefox**, **Brave** or **Zen** in the **Browser** dropdown. Click **Install and open** for that browser.
 3. Click **Copy path**, then follow the matching row below.
+
+If the installer only lists three browsers, select **Chrome** for Brave or **Firefox** for Zen. Copy the path, then open the page below in your preferred browser.
 
 | Browser | Page to open if needed | What to do |
 | --- | --- | --- |
 | Chrome | `chrome://extensions/` | Turn on **Developer mode**, choose **Load unpacked**, paste the folder path and click **Select Folder**. |
 | Opera or Opera GX | `opera://extensions/` | Setup opens Extensions automatically. Turn on **Developer mode**, click **Load unpacked** and select the copied folder. |
-| Firefox | `about:debugging#/runtime/this-firefox` | Click **Load Temporary Add-on…**, paste the copied path to `manifest.json` and click **Open**. Repeat after restarting Firefox. |
+| Brave | `brave://extensions/` | Turn on **Developer mode**, click **Load unpacked** and select the copied folder. |
+| Firefox or Zen | `about:debugging#/runtime/this-firefox` | Click **Load Temporary Add-on…**, paste the copied path to `manifest.json` and click **Open**. Repeat after each browser restart. |
 
 ![Korvi Setup with the Browser dropdown before installation](docs/setup.png)
 
 Keep the installed files in place. Pin Korvi to the toolbar, refresh any open game tabs and choose **Settings → Open Korvi Manager** in the extension to check the connection. Sending a transfer starts the manager automatically.
 
-[Chrome instructions](docs/setup-chrome.png) · [Opera instructions](docs/setup-opera.png) · [Firefox instructions](docs/setup-firefox.png)
+[Chrome instructions](docs/setup-chrome.png) · [Opera instructions](docs/setup-opera.png) · [Firefox instructions](docs/setup-firefox.png) · [Brave instructions](docs/setup-brave.png) · [Zen instructions](docs/setup-zen.png)
 
 **Already installed?** If Korvi is loaded from this folder, click **Reload** on its card. If you loaded a previous copy from another folder, disable that copy before loading this one. The installer keeps your Korvi Manager settings and downloads.
 
@@ -102,6 +107,6 @@ Open **Queue**, paste one page per line and choose **Add to queue**. Up to 40 pa
 
 ## More resources
 
-[Full guide and privacy details](docs/GUIDE.md) · [Release notes](docs/RELEASE-1.1.md) · [Changelog](CHANGELOG.md) · [Test results](docs/TESTING.md) · [Build from source](docs/GUIDE.md#development) · [Signing and publishing](docs/RELEASING.md)
+[Full guide and privacy details](docs/GUIDE.md) · [Release notes](docs/RELEASE-1.2.md) · [Changelog](CHANGELOG.md) · [Test results](docs/TESTING.md) · [Build from source](docs/GUIDE.md#development) · [Signing and publishing](docs/RELEASING.md)
 
 If you [report an issue](https://github.com/MIMOMODE/korvi/issues), include the version, browser, manager, steps and error text. Redact personal paths, login details, paste keys and signed download URLs.

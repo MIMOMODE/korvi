@@ -41,9 +41,12 @@ sealed partial class Window
                 var picker=setup.Controls.OfType<ComboBox>().Single();
                 var name=target.ToString().ToLowerInvariant();
                 setup.Shown+=(_,_)=>setup.BeginInvoke(()=>{
-                    Require(picker.Items.Count==3 && picker.DropDownStyle==ComboBoxStyle.DropDownList,"Browser selector");
+                    Require(picker.Items.Cast<SetupBrowser>().SequenceEqual([SetupBrowser.Chrome,SetupBrowser.Opera,SetupBrowser.Firefox,SetupBrowser.Brave,SetupBrowser.Zen]) &&
+                        picker.DropDownStyle==ComboBoxStyle.DropDownList,"Browser selector");
                     picker.SelectedItem=target;
                     Require(picker.Enabled && picker.Visible,"Choose a browser before installation");
+                    Require(setup.Controls.OfType<Label>().Any(l=>l.Visible && l.Text.StartsWith(target+" ")),
+                        "Setup summary names "+target);
                     Capture(setup,target==SetupBrowser.Chrome?"install":"install-"+name);
                     setup.Controls.OfType<ActionButton>().Single(b=>b.Text=="Install and open "+target).PerformClick();
                     Require(!picker.Enabled,"Selection locked while installing");
@@ -53,7 +56,11 @@ sealed partial class Window
                     if(!setup.Installed)return;
                     ready.Stop();
                     Require(installed==target && opened==target && !picker.Visible,"Selected browser only");
-                    Require(setup.Controls.OfType<TextBox>().Single().Text==target.Selection(root),"Path for selected browser");
+                    var selectedPath=setup.Controls.OfType<TextBox>().Single();
+                    Require(selectedPath.Text==target.Selection(root) && selectedPath.AccessibleName==
+                        (target.IsGecko()?$"{target} manifest file":"Extension folder"),"Path for selected browser");
+                    Require(setup.Controls.OfType<Label>().Any(l=>l.Visible && l.Text=="Add Korvi to "+target),
+                        "Instructions name selected browser");
                     Require(setup.Controls.OfType<ActionButton>().Any(b=>b.Visible && b.Text=="Copy path"),"Copy path control");
                     Require(setup.Controls.OfType<Label>().Any(l=>l.Visible && l.Text.Contains(target.Address())),"Selected browser URL");
                     Capture(setup,name);
@@ -263,7 +270,7 @@ sealed partial class Window
             view.Reveal();
             m.Configure(m.Settings with{OnClose=CloseAction.Exit});
             view.Close();Require(view.IsDisposed,"Exit action");
-            File.WriteAllText(Path.Combine(path,"visual.txt"),"PASS Chrome, Opera and Firefox setup screens, missing browser fallback, failed Opera launch and retry, window layouts, collapsible groups, drag selection, stable progress refresh, search, filters, extraction settings, modes, multi-select delete, close preference, tray and exit");
+            File.WriteAllText(Path.Combine(path,"visual.txt"),"PASS Chrome, Opera, Firefox, Brave and Zen setup screens, missing browser fallback, failed Opera launch and retry, window layouts, collapsible groups, drag selection, stable progress refresh, search, filters, extraction settings, modes, multi-select delete, close preference, tray and exit");
             return 0;
         }catch(Exception ex){File.WriteAllText(Path.Combine(path,"visual.txt"),ex.ToString());return 1;}
     }

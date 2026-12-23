@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Korvi",
-  "version": "1.1",
+  "version": "1.2",
   "icons": {
     "16": "assets/icons/icon16.png",
     "32": "assets/icons/icon32.png",
@@ -55,5 +55,5 @@
   "homepage_url": "https://github.com/MIMOMODE/korvi",
   "minimum_chrome_version": "127",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAtxejcbdwix624Qs7JZEXypyxkxEsOlOeoPj1lf0P+YX0PYLqVQMGS69ue+HohTHy+5KUy+aah3oZpBDqZPTVCZ3gGJ6clk+aBcSIr6iXO6RO+6Wpq4zeMOJVeaQv1ue63U83CFMkJJElENTH66HBUY2UNlio4FEWiC+GxVhp1vIVmxguK1GctKYzGJ7FElGqs0IV1eQxNyJmRoaMCBJtquZEq38nCnQxZ14g8dr7+ONohYHbivcBycsscASmTayWOjFv8dBTEjxWRHoXJ1NKVTUTGI+yDu4OhLy5NiwJppCbSuCLCNNQADLz7gY0XnxuSXUrH2p5A4wGOz/X45LAsQIDAQAB",
-  "version_name": "1.1"
+  "version_name": "1.2"
 }

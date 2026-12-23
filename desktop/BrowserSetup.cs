@@ -6,37 +6,44 @@ using System.Text;
 
 namespace Korvi;
 
-internal enum SetupBrowser { Chrome, Opera, Firefox }
+internal enum SetupBrowser { Chrome, Opera, Firefox, Brave, Zen }
 
 internal static class BrowserSetup
 {
     const string Caption="Korvi setup";
+    // Each family shares one extension build, identity and native messaging manifest.
+    public static bool IsGecko(this SetupBrowser browser)=>browser switch{
+        SetupBrowser.Firefox or SetupBrowser.Zen=>true,
+        SetupBrowser.Chrome or SetupBrowser.Opera or SetupBrowser.Brave=>false,
+        _=>throw new ArgumentOutOfRangeException(nameof(browser))
+    };
     public static string Address(this SetupBrowser browser)=>browser switch{
         SetupBrowser.Chrome=>"chrome://extensions/",
         SetupBrowser.Opera=>"opera://extensions/",
-        SetupBrowser.Firefox=>"about:debugging#/runtime/this-firefox",
+        SetupBrowser.Brave=>"brave://extensions/",
+        SetupBrowser.Firefox or SetupBrowser.Zen=>"about:debugging#/runtime/this-firefox",
         _=>throw new ArgumentOutOfRangeException(nameof(browser))
     };
-    public static string Folder(this SetupBrowser browser)=>browser==SetupBrowser.Firefox?"firefox":"extension";
+    public static string Folder(this SetupBrowser browser)=>browser.IsGecko()?"firefox":"extension";
     public static string Selection(this SetupBrowser browser,string root){
         var path=Path.Combine(root,browser.Folder());
-        return browser==SetupBrowser.Firefox?Path.Combine(path,"manifest.json"):path;
+        return browser.IsGecko()?Path.Combine(path,"manifest.json"):path;
     }
     public static string Guide(this SetupBrowser browser)=>browser+" setup.html";
-    public static string[] Steps(this SetupBrowser browser)=>browser==SetupBrowser.Firefox
-        ? ["In Firefox, open This Firefox under about:debugging.",
+    public static string[] Steps(this SetupBrowser browser)=>browser.IsGecko()
+        ? [$"In {browser}, open the temporary add-ons section.",
            "Click Load Temporary Add-on… and paste this file path.",
-           "Click Open. Repeat after restarting Firefox."]
-        : [browser==SetupBrowser.Opera?"On Opera’s Extensions page, turn on Developer mode.":"In Chrome, turn on Developer mode at the top right.",
+           $"Click Open. Repeat after restarting {browser}."]
+        : [$"On the {browser} Extensions page, turn on Developer mode.",
            "Click Load unpacked. Paste this path in the folder picker.",
            "Click Select Folder. Keep the folder in place."];
-    public static string Note(this SetupBrowser browser)=>browser==SetupBrowser.Firefox
-        ? "The files stay here. Firefox unloads the temporary add-on on restart."
+    public static string Note(this SetupBrowser browser)=>browser.IsGecko()
+        ? $"The files stay here. {browser} unloads the temporary add-on on restart."
         : "Already loaded from this folder? Click Reload on the Korvi card.";
 
     internal static byte[] GuideContent(SetupBrowser browser,string root){
         var steps=browser.Steps();
-        var intro=browser==SetupBrowser.Opera?"Opening Extensions… If this guide stays open, enter":"Enter";
+        var intro=!browser.IsGecko()?"Opening Extensions… If this guide stays open, enter":"Enter";
         return Encoding.UTF8.GetBytes($$"""
         <!doctype html><html lang="en"><meta charset="utf-8">
         <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
@@ -62,6 +69,7 @@ internal static class BrowserSetup
         var paths=new List<string?>();
         string exe=target switch{
             SetupBrowser.Chrome=>"chrome.exe", SetupBrowser.Opera=>"opera.exe", SetupBrowser.Firefox=>"firefox.exe",
+            SetupBrowser.Brave=>"brave.exe", SetupBrowser.Zen=>"zen.exe",
             _=>throw new ArgumentOutOfRangeException(nameof(target))
         };
         foreach(string hive in new[]{"HKEY_CURRENT_USER","HKEY_LOCAL_MACHINE"}){
@@ -71,7 +79,10 @@ internal static class BrowserSetup
         string[] folders=target switch {
             SetupBrowser.Chrome=>[@"Google\Chrome\Application"],
             SetupBrowser.Opera=>[@"Programs\Opera",@"Programs\Opera GX","Opera","Opera GX"],
-            _=>["Mozilla Firefox",@"Programs\Mozilla Firefox"]
+            SetupBrowser.Brave=>[@"BraveSoftware\Brave-Browser\Application"],
+            SetupBrowser.Firefox=>["Mozilla Firefox",@"Programs\Mozilla Firefox"],
+            SetupBrowser.Zen=>["Zen Browser",@"Programs\Zen Browser","Zen",@"Programs\Zen"],
+            _=>throw new ArgumentOutOfRangeException(nameof(target))
         };
         foreach(string variable in new[]{"LOCALAPPDATA","ProgramFiles","ProgramFiles(x86)"})
             if(Environment.GetEnvironmentVariable(variable) is string folder)
@@ -94,14 +105,13 @@ internal static class BrowserSetup
             Func<ProcessStartInfo,bool> startBrowser){
         token.ThrowIfCancellationRequested();
         var start=new ProcessStartInfo(executable){UseShellExecute=false};
-        if(target==SetupBrowser.Firefox){
+        if(target.IsGecko()){
             start.ArgumentList.Add("-new-window");
             start.ArgumentList.Add(target.Address());
             return Task.FromResult(startBrowser(start));
         }
         var guide=new Uri(Path.Combine(root,target.Guide())).AbsoluteUri;
         start.ArgumentList.Add("--new-window");
-        if(target is not (SetupBrowser.Chrome or SetupBrowser.Opera))throw new ArgumentOutOfRangeException(nameof(target));
         string url=guide+"#"+Guid.NewGuid().ToString("N");
         start.ArgumentList.Add(url);
         if(!startBrowser(start))return Task.FromResult(false);
@@ -168,20 +178,19 @@ internal static class BrowserSetup
         if(bar.get_accValue(0)!=address || !Focused() || !InGuide())return false;
         token.ThrowIfCancellationRequested();
         if(!PressKey(window,Keys.Enter,0x1c))return false;
-        if(!opera){
-            await Task.Delay(300,token).ConfigureAwait(false);
-            return !InGuide();
-        }
         for(int i=0;i<15;i++){
             await Task.Delay(100,token).ConfigureAwait(false);
-            if(!HasGuideTitle(window) && IsOperaExtensions(bar.get_accValue(0)))return true;
+            if(!HasGuideTitle(window) && target.IsExtensionsAddress(bar.get_accValue(0)))return true;
         }
         return false;
     }
 
-    // Opera may expose the committed internal URL using Chromium's scheme, without a trailing slash.
-    internal static bool IsOperaExtensions(string? value)=>value is
-        "opera://extensions" or "opera://extensions/" or "chrome://extensions" or "chrome://extensions/";
+    // The committed address can use the Chromium scheme or omit the trailing slash.
+    internal static bool IsExtensionsAddress(this SetupBrowser target,string? value){
+        if(target.IsGecko() || string.IsNullOrEmpty(value))return false;
+        string address=target.Address();
+        return value==address || value==address[..^1] || value is "chrome://extensions" or "chrome://extensions/";
+    }
 
     static bool PressKey(IntPtr window,Keys key,int scanCode){
         int data=(scanCode<<16)|1;

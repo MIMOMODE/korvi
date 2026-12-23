@@ -1,4 +1,4 @@
-Korvi 1.1  |  Windows x64
+Korvi 1.2  |  Windows x64
 
 AVANT DE COMMENCER
 
@@ -9,7 +9,7 @@ le démarrage automatique des torrents dans les réglages de l’extension
 avant d’ajouter une fiche si tu veux la vérifier. Une empreinte correcte
 ne garantit pas la sécurité du fichier. Laisse les fichiers bloqués en
 quarantaine. Consulte le guide illustré pour vérifier le téléchargement.
-https://github.com/MIMOMODE/korvi/releases/tag/v1.1
+https://github.com/MIMOMODE/korvi/releases/tag/v1.2
 
 NOUVEAUTÉS
 
@@ -24,20 +24,20 @@ l’extension dans le navigateur.
 
 INSTALLATION
 
-1. Télécharge Korvi-Manager-v1.1-setup.exe. Quitte Korvi Manager depuis
+1. Télécharge Korvi-Manager-v1.2-setup.exe. Quitte Korvi Manager depuis
    la zone de notification s’il est ouvert. La page de la version indique
    l’empreinte SHA-256 et la signature du projet. L’EXE ne porte pas de
    signature Authenticode.
-2. Dans « Browser », choisis Chrome, Opera ou Firefox. Pour Opera GX,
-   choisis Opera. Clique sur « Install and open », puis sur « Copy path ».
-3. Dans Chrome ou Opera, la page des extensions s’ouvre automatiquement.
-   Si besoin, saisis chrome://extensions/ ou opera://extensions/ dans
-   la barre d’adresse. Active le mode développeur, clique sur « Charger
+2. Dans « Browser », choisis Chrome, Opera, Firefox, Brave ou Zen. Pour
+   Opera GX, choisis Opera. Clique sur « Install and open » puis « Copy path ».
+3. Chrome, Opera et Brave ouvrent la page des extensions automatiquement.
+   Si besoin, saisis chrome://extensions/, opera://extensions/ ou
+   brave://extensions/. Active le mode développeur, clique sur « Charger
    l’extension non empaquetée » et sélectionne le dossier copié.
    %LOCALAPPDATA%\Korvi\extension
-   Dans Firefox, ouvre about:debugging#/runtime/this-firefox, clique sur
+   Dans Firefox ou Zen, ouvre about:debugging#/runtime/this-firefox. Clique sur
    « Charger un module complémentaire temporaire » et colle le chemin de
-   manifest.json. Recommence après chaque redémarrage de Firefox.
+   manifest.json. Recommence après chaque redémarrage du navigateur.
 4. Si Korvi est déjà chargé depuis ce dossier, clique sur l’icône de
    rechargement de sa fiche. Actualise les onglets ouverts. Dans Korvi,
    choisis Réglages > Ouvrir Korvi Manager pour tester la connexion.

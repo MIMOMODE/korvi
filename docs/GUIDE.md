@@ -1,6 +1,6 @@
-# Korvi 1.1 user guide
+# Korvi 1.2 user guide
 
-[Quick start and example](../README.md) · [Français](LIS-MOI.txt) · [العربية](README.txt) · [Release files](https://github.com/MIMOMODE/korvi/releases/tag/v1.1)
+[Quick start and example](../README.md) · [Français](LIS-MOI.txt) · [العربية](README.txt) · [Release files](https://github.com/MIMOMODE/korvi/releases/tag/v1.2)
 
 Use the popup for page extraction and the Windows app for downloads. To use JDownloader, load the extension from the same installer and follow [JDownloader and recovery](#jdownloader-and-recovery).
 
@@ -19,12 +19,12 @@ Use the popup for page extraction and the Windows app for downloads. To use JDow
 
 ## Verify a download
 
-On the [Korvi 1.1 release page](https://github.com/MIMOMODE/korvi/releases/tag/v1.1), download only **Korvi-Manager-v1.1-setup.exe**. Expand **Verify the installer (optional)** to see the SHA-256 and project signature.
+On the [Korvi 1.2 release page](https://github.com/MIMOMODE/korvi/releases/tag/v1.2), download only **Korvi-Manager-v1.2-setup.exe**. Expand **Verify the installer (optional)** to see the SHA-256 and project signature.
 
 Open PowerShell in your download folder. Run the following command and compare all 64 characters in the **Hash** column with the published SHA-256. Uppercase and lowercase are equivalent.
 
 ```powershell
-Get-FileHash -Algorithm SHA256 -LiteralPath ".\Korvi-Manager-v1.1-setup.exe"
+Get-FileHash -Algorithm SHA256 -LiteralPath ".\Korvi-Manager-v1.2-setup.exe"
 ```
 
 For an independent signature check, use Node.js 22.15+ and a trusted Korvi checkout with the project public key. From the checkout, run the following commands in PowerShell. Adjust the path if you saved the EXE outside Downloads. At the prompt, paste the Base64 project signature from the release notes.
@@ -34,22 +34,25 @@ $signature = Read-Host "Paste the Base64 project signature"
 node --input-type=module -e "import { readFile } from 'node:fs/promises'
 import { verifySignature } from './src/update/signature.js'
 await verifySignature(await readFile(process.argv[1]), Buffer.from(process.argv[2], 'base64'))
-console.log('Verified Korvi installer signature')" "$HOME\Downloads\Korvi-Manager-v1.1-setup.exe" $signature
+console.log('Verified Korvi installer signature')" "$HOME\Downloads\Korvi-Manager-v1.2-setup.exe" $signature
 ```
 
 The check reads the installer without running it. Look for **Verified Korvi installer signature**. If either check fails, stop and verify the download source. The signature covers the installer only.
 
 ## Install the Windows suite
 
-1. [Download the Windows x64 installer](https://github.com/MIMOMODE/korvi/releases/download/v1.1/Korvi-Manager-v1.1-setup.exe) and [verify it](#verify-a-download). If Korvi Manager is already running, exit it from the tray first. Windows may show an unknown publisher because the EXE lacks Authenticode signing.
-2. Run **Korvi-Manager-v1.1-setup.exe**. Choose **Chrome**, **Opera** or **Firefox** from the **Browser** dropdown before clicking **Install and open**. Choose Opera for Opera GX.
+1. [Download the Windows x64 installer](https://github.com/MIMOMODE/korvi/releases/download/v1.2/Korvi-Manager-v1.2-setup.exe) and [verify it](#verify-a-download). If Korvi Manager is already running, exit it from the tray first. Windows may show an unknown publisher because the EXE lacks Authenticode signing.
+2. Run **Korvi-Manager-v1.2-setup.exe**. Choose **Chrome**, **Opera**, **Firefox**, **Brave** or **Zen** from the **Browser** dropdown before clicking **Install and open**. Choose Opera for Opera GX.
 3. Click **Copy path** in setup. Follow the instructions for your browser.
+
+If the installer only lists three browsers, select **Chrome** for Brave or **Firefox** for Zen. Copy the path, then open the page below in your preferred browser.
 
 | Browser | Page to open if needed | What to do |
 | --- | --- | --- |
 | Chrome | `chrome://extensions/` | Turn on **Developer mode**, choose **Load unpacked**, paste the folder path and click **Select Folder**. |
 | Opera or Opera GX | `opera://extensions/` | Setup opens Extensions automatically. Turn on **Developer mode**, click **Load unpacked** and select the copied folder. |
-| Firefox | `about:debugging#/runtime/this-firefox` | Click **Load Temporary Add-on…**, paste the copied path to `manifest.json` and click **Open**. Repeat after restarting Firefox. |
+| Brave | `brave://extensions/` | Turn on **Developer mode**, click **Load unpacked** and select the copied folder. |
+| Firefox or Zen | `about:debugging#/runtime/this-firefox` | Click **Load Temporary Add-on…**, paste the copied path to `manifest.json` and click **Open**. Repeat after each browser restart. |
 
 | Chrome | Opera | Firefox |
 | --- | --- | --- |
@@ -59,19 +62,25 @@ Setup installs the manager for your Windows account and registers its native mes
 
 | What you need | Where to find it |
 | --- | --- |
-| Chrome and Opera folder | `%LOCALAPPDATA%\Korvi\extension` |
-| Firefox manifest | `%LOCALAPPDATA%\Korvi\firefox\manifest.json` |
+| Chrome, Opera and Brave folder | `%LOCALAPPDATA%\Korvi\extension` |
+| Firefox and Zen manifest | `%LOCALAPPDATA%\Korvi\firefox\manifest.json` |
 | Manager and native host | `%LOCALAPPDATA%\Korvi\bin\Korvi.Manager.exe` |
-| Offline instructions | `Chrome setup.html`, `Opera setup.html` or `Firefox setup.html` in `%LOCALAPPDATA%\Korvi` |
+| Offline instructions | `<browser> setup.html` in `%LOCALAPPDATA%\Korvi` |
 | Quick guides | `README.txt` and `LIS-MOI.txt` in `%LOCALAPPDATA%\Korvi` |
-| Chrome and Opera ID | `dnibkfmeiinplijgbpdinhdippkhefli` |
-| Firefox ID | `korvi@mimomode.github.io` |
+| Chrome, Opera and Brave ID | `dnibkfmeiinplijgbpdinhdippkhefli` |
+| Firefox and Zen ID | `korvi@mimomode.github.io` |
 
 **Opera and Opera GX.** Click **Install and open Opera** even if the browser is closed. You may briefly see the Korvi guide before Extensions opens. If the guide stays open, click **Open Opera** in setup to retry or enter `opera://extensions/` in the address bar. Retrying keeps the installed files in place.
 
-**Firefox 140 or later.** The bundled add-on is unsigned. [Mozilla’s temporary loader](https://extensionworkshop.com/documentation/develop/temporary-installation-in-firefox/) removes it on restart. Repeat the Firefox step with the same manifest. The manager and the files on disk remain installed.
+**Brave.** Choose **Install and open Brave**. The installer opens a local guide before navigating to Extensions. If you still see the guide, use **Open Brave** to retry or enter `brave://extensions/` yourself.
 
-To add another browser, run setup again and select it. Chrome and Opera share one folder. Firefox uses a separate folder. For Edge, select the Chrome option, then load the Chromium folder in `edge://extensions/`. If the folder is already loaded, click **Reload** on its card. Disable older copies loaded from other folders.
+**Firefox and Zen.** The bundled add-on uses Firefox 140 or later and works in compatible builds of [Zen](https://docs.zen-browser.app/user-manual/extensions). [Mozilla’s temporary loader](https://extensionworkshop.com/documentation/develop/temporary-installation-in-firefox/) removes the unsigned add-on at restart. Use the same `manifest.json` each time. The manager and files stay installed.
+
+| Brave | Zen |
+| --- | --- |
+| ![Select the unpacked folder in Brave](setup-brave.png) | ![Load the temporary manifest in Zen](setup-zen.png) |
+
+To add another browser, run setup again and select it. Chrome, Opera and Brave share one folder. Firefox and Zen share a separate folder. For Edge, select the Chrome option, then load the Chromium folder in `edge://extensions/`. If the folder is already loaded, click **Reload** on its card. Disable older copies loaded from other folders.
 
 With Korvi Manager, **Auto-start torrents** defaults to on for eligible DODI and Online-Fix articles. Peers can see your IP address and receive data. **Auto-start selected files** controls complete archive batches separately.
 
@@ -212,7 +221,7 @@ One extraction runs at a time. Close the popup freely and reopen it to check pro
 
 ## Updates
 
-To upgrade from 1.0 to 1.1, let active transfers finish or pause them and exit Manager from the tray. Run the latest EXE for installer-only releases and for Firefox. Choose the same browser and reload the extension. The in-browser updater handles signed stable extension archives in supported Chromium browsers. Choose **Settings → Check for updates**. A newer release opens a small installation window after confirmation. Choose the extracted extension folder when requested. Keep the installation window open until the extension reloads. Folder access can be reused while permission lasts.
+To upgrade from 1.0 or 1.1 to 1.2, let active transfers finish or pause them and exit Manager from the tray. Run the latest EXE for installer-only releases and for Firefox or Zen. Choose the same browser and reload the extension. The in-browser updater handles signed stable extension archives in supported Chromium browsers. Choose **Settings → Check for updates**. A newer release opens a small installation window after confirmation. Choose the extracted extension folder when requested. Keep the installation window open until the extension reloads. Folder access can be reused while permission lasts.
 
 The updater requires a detached ECDSA P-256 signature over the ZIP, verified with the installed public key. It also checks GitHub’s asset digest, the file inventory and the installed files. Changes to managed files or checked manifest permissions stop the update. It writes the manifest last and attempts to restore files on failure. A missing or invalid signature blocks installation. Independent verification applies to in-app updates from this version onward. The first installation must come from a trusted source. For a development checkout use Git to manage updates.
 

@@ -1,4 +1,4 @@
-Korvi 1.1  |  Windows x64
+Korvi 1.2  |  Windows x64
 English / العربية / Français (LIS-MOI.txt)
 
 BEFORE YOU START
@@ -9,7 +9,7 @@ Peers can see your IP address and receive data. Turn this off in the
 extension's Settings before adding a page if you want to review it.
 Hashes cannot prove a file is safe. Leave blocked files in quarantine.
 For illustrated instructions and the verification steps, visit
-https://github.com/MIMOMODE/korvi/releases/tag/v1.1
+https://github.com/MIMOMODE/korvi/releases/tag/v1.2
 
 WHAT CHANGED
 
@@ -22,18 +22,18 @@ manager from the tray before upgrading, then reload the browser extension.
 
 GET STARTED
 
-1. Download Korvi-Manager-v1.1-setup.exe. Exit any running Korvi Manager
+1. Download Korvi-Manager-v1.2-setup.exe. Exit any running Korvi Manager
    from its tray menu. The release notes include the SHA-256 and project
    signature. The EXE has no Windows Authenticode signature.
-2. Choose Chrome, Opera or Firefox from the Browser dropdown. For Opera
-   GX, choose Opera. Click Install and open, then Copy path.
-3. Chrome and Opera open Extensions automatically. If needed, enter
-   chrome://extensions/ or opera://extensions/ in the address bar.
+2. Choose Chrome, Opera, Firefox, Brave or Zen from the Browser dropdown.
+   For Opera GX, choose Opera. Click Install and open, then Copy path.
+3. Chrome, Opera and Brave open Extensions automatically. If needed, enter
+   chrome://extensions/, opera://extensions/ or brave://extensions/.
    Enable Developer mode, click Load unpacked and select the copied folder.
    %LOCALAPPDATA%\Korvi\extension
-   For Firefox, open about:debugging#/runtime/this-firefox and click Load
-   Temporary Add-on. Paste the file path and click Open. The add-on is
-   unsigned. Repeat this step after restarting Firefox.
+   For Firefox or Zen, open about:debugging#/runtime/this-firefox.
+   Click Load Temporary Add-on, paste the path to manifest.json and click
+   Open. Repeat this step each time you restart Firefox or Zen.
    %LOCALAPPDATA%\Korvi\firefox\manifest.json
 4. Keep the files in place. Refresh open pages and choose Settings >
    Open Korvi Manager to test the connection. The manager starts on demand.
@@ -147,16 +147,16 @@ Remove the extension in your browser. This preserves files and settings.
 يخفض وضع اللعب الأولوية ويحدّ السرعة ويؤجل فك الضغط. يمكنك تعديل
 الحد وتغيير سلوك إغلاق النافذة من الإعدادات. لكل لعبة جديدة مجلد باسمها.
 
-حمّل Korvi-Manager-v1.1-setup.exe فقط. أغلق المدير من منطقة الإعلام
-إن كان يعمل. من قائمة Browser اختر Chrome أو Opera أو Firefox، ثم
+حمّل Korvi-Manager-v1.2-setup.exe فقط. أغلق المدير من منطقة الإعلام
+إن كان يعمل. من قائمة Browser اختر Chrome أو Opera أو Firefox أو Brave أو Zen، ثم
 اضغط Install and open وبعدها Copy path لنسخ المسار. اختر Opera لمتصفح Opera GX.
-تُفتح صفحة الإضافات تلقائيًا في كروم وأوبرا. إذا لم تفتح، اكتب
-chrome://extensions/ أو opera://extensions/ في شريط العنوان.
+تُفتح صفحة الإضافات تلقائيًا في كروم وأوبرا وبريف. إذا لم تفتح، اكتب
+chrome://extensions/ أو opera://extensions/ أو brave://extensions/ في شريط العنوان.
 فعّل وضع المطوّر، واختر تحميل إضافة غير مضغوطة والصق مسار المجلد ثم أكّد الاختيار.
 %LOCALAPPDATA%\Korvi\extension
-في فايرفوكس افتح about:debugging#/runtime/this-firefox واختر تحميل إضافة
+في فايرفوكس أو Zen افتح about:debugging#/runtime/this-firefox واختر تحميل إضافة
 مؤقتة. الصق مسار الملف واضغط فتح. الإضافة غير موقّعة من موزيلا، لذا أعد
-هذه الخطوة بعد كل إعادة تشغيل لفايرفوكس.
+هذه الخطوة بعد كل إعادة تشغيل للمتصفح.
 %LOCALAPPDATA%\Korvi\firefox\manifest.json
 احتفظ بالملفات في مكانها وشغّل برنامج التثبيت مجددًا لإضافة متصفح آخر.
 
