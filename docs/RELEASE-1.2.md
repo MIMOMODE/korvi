@@ -6,11 +6,14 @@
 
 ### What’s new in 1.2
 
+- **Automatic retries** keep the rest of a batch moving when one HTTPS file loses its connection or a server is temporarily unavailable. Manager retries the affected file up to six times, even after you restart the app. Expand the batch to see the next retry time. Keep your browser open for expired links.
 - **Brave** joins the browser picker. Setup opens Extensions even when Brave starts closed.
 - **Zen** opens the temporary add-on page. Setup copies the path to the Firefox-compatible manifest when you click **Copy path**.
 - You can run setup again to add another browser. Your Manager settings, download library and existing browser folders stay in place.
 
-### Upgrade from 1.0 or 1.1
+### Update an existing installation
+
+**Already on 1.2?** If you installed it before the retry fix, download the EXE again. The extension skips updates with the same version number.
 
 Let transfers finish or pause them, then exit Korvi Manager from the system tray. Run the 1.2 installer and select your browser. If you already loaded Korvi in Chrome or Opera, click **Reload** on the Korvi card. In Firefox, reload the temporary add-on. Use the installer for this upgrade.
 
@@ -42,13 +45,13 @@ In PowerShell, run `Get-FileHash -Algorithm SHA256 -LiteralPath ".\Korvi-Manager
 **SHA-256**
 
 ```text
-edc3dc1fa74320c4dbf590d0bc9d593c2d139cc08acd7330d0c73dc1312c41f3
+754fca6cf704be18c03918796e8cf8e22342282c14f0fcf93b04a6d22d42cb50
 ```
 
 **Project signature** (ECDSA P-256, SHA-256, IEEE P1363, Base64)
 
 ```text
-hIicW+WgkDnq1PeAN1X8tCwbv2JH916zsYbTh7a5X9Ba+RyePI5Dgj25wA0y8sbcuoJV6vky3Lj4eu9NZDl0pw==
+ZBq21mKPUdVMl/hbKBgsJBinrm+jXWCUE9mKn+2z+1eA9XmF2rax1QuN9/7HurBpkXDIzhKAQS7OSHG/n2toUA==
 ```
 
 [How to verify the signature](https://github.com/MIMOMODE/korvi/blob/v1.2/docs/GUIDE.md#verify-a-download). The EXE has no Windows Authenticode signature.

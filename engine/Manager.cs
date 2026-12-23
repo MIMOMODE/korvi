@@ -229,15 +229,10 @@ sealed partial class Manager : IDisposable
                     if(t.MetadataReview) t.AllowMetadata=true;
                     else t.ReviewedHash=t.Hash;
                     t.State="Queued";break;
-                case "resume" or "retry" when !t.Busy && t.State is "Paused" or "Failed" or "Cancelled" or "Refresh":
-                    t.Renewals=0;t.ActiveSource=0;t.State="Queued";t.Detail="";break;
-                case "renew" when !t.Busy && t.State=="Refresh":
-                    t.Renewals++;
-                    if(replacement!=null){
-                        Guard.Web(replacement);
-                        t.Sources=[replacement];t.ActiveSource=0;t.State="Queued";t.Detail="";
-                    } else if(t.Renewals>=3){t.State="Failed";t.Detail="Refresh failed. Check the host in your browser.";}
-                    else t.RetryAt=DateTime.UtcNow.AddSeconds(45);
+                case "resume" or "retry" when !t.Busy && t.State is "Paused" or "Failed" or "Cancelled" or "Refresh" or "Waiting":
+                    t.Renewals=0;t.RetryCount=0;t.RetryAt=default;t.ActiveSource=0;t.State="Queued";t.Detail="";break;
+                case "renew" when !t.Busy && t.State=="Refresh" && t.RetryAt<=DateTime.UtcNow:
+                    Renew(t,replacement,DateTime.UtcNow);
                     break;
                 case "extract" when !t.Busy && t.State=="Complete" && t.ExtractionFailed && !t.RepairCheckFailed && t.FromOnlineFix && Settings.ExtractOnlineFix:
                     t.Unpacked=false;t.ExtractionFailed=false;t.Detail="Waiting to extract";break;
@@ -268,8 +263,12 @@ sealed partial class Manager : IDisposable
                 try{Save();}catch(IOException){Notify?.Invoke("Cannot save queue","Check free disk space.");}
             }
             if(Closing || !window) return;
+            var utc=DateTime.UtcNow;
             int available=Settings.FileSlots-state.Items.Count(t=>t.Busy);
-            foreach(var t in state.Items.Where(t=>t.State=="Queued" && !t.Busy && !t.Removing).Take(Math.Max(0,available))){
+            foreach(var t in state.Items.Where(t=>!t.Busy && !t.Removing &&
+                (t.State=="Queued" || t.State is "Waiting" or "Refresh" && t.RetryDue<=utc)).Take(Math.Max(0,available))){
+                // If the browser never replied, try the saved source again.
+                t.RetryAt=default;
                 t.Stop=new();t.Requested=null;t.State="Connecting";t.Detail="";
                 t.Previous=t.Bytes;
                 t.Worker=Task.Run(()=>Run(t,t.Stop.Token));
@@ -340,6 +339,7 @@ sealed partial class Manager : IDisposable
 
     async Task Run(Transfer t,CancellationToken ct){
         string next="Failed",detail="Transfer failed";
+        Exception? httpFailure=null;
         try{
             DownloadFolders.EnsureRoot(Root(t));
             var folder=Folder(t); Guard.SafeDirectory(folder);
@@ -348,24 +348,8 @@ sealed partial class Manager : IDisposable
                     Math.Max(1,torrentsBusy+(hasHttp?1:0))),ct,()=>Settings.Gaming);
                 if(t.State=="Review"){next="Review";detail=t.Detail;return;}
             } else {
-                int tries=0;
-                while(true){
-                    ct.ThrowIfCancellationRequested();
-                    var options=Settings;
-                    try {await http.Fetch(t,folder,options.Streams,ct,options.Mode==DownloadMode.FullSpeed);break;}
-                    catch(Exception ex) when(!ct.IsCancellationRequested && ex is HttpRequestException or InvalidDataException or EndOfStreamException or OperationCanceledException){
-                        if(++t.ActiveSource<t.Sources.Length){tries=0;continue;}
-                        t.ActiveSource=0;
-                        bool permanent=ex is HttpRequestException { StatusCode: System.Net.HttpStatusCode.Forbidden or System.Net.HttpStatusCode.Unauthorized or System.Net.HttpStatusCode.Gone or System.Net.HttpStatusCode.NotFound } or InvalidDataException;
-                        if(!permanent && tries++<2){
-                            t.State="Waiting";await Task.Delay(tries*2000,ct);continue;
-                        }
-                        if(t.NeedsRenewal()){
-                            t.RetryAt=DateTime.UtcNow;next="Refresh";detail="Waiting for browser link renewal";return;
-                        }
-                        throw;
-                    }
-                }
+                httpFailure=await FetchHttp(t,folder,ct);
+                if(httpFailure!=null)return;
             }
             next="Complete";
             detail=t.Torrent?"Torrent pieces verified":t.Sha256==null?"SHA-256 computed":"SHA-256 verified";
@@ -379,8 +363,14 @@ sealed partial class Manager : IDisposable
             lock(gate){
                 if(t.Requested!=null && next!="Complete"){next=t.Requested;detail="";}
                 if(!t.Removing && next=="Complete") Started(t);
-                t.State=next;t.Detail=detail;Finish(t);
-                if(next is "Review" or "Failed") Alert(t,next=="Review"?"Review torrent before downloading":detail);
+                if(httpFailure!=null && t.Requested==null && !t.Removing)
+                    RecoverHttp(t,httpFailure,DateTime.UtcNow);
+                else{
+                    if(next=="Complete")t.RetryCount=0;
+                    t.State=next;t.Detail=detail;
+                }
+                Finish(t);
+                if(t.State is "Review" or "Failed") Alert(t,t.State=="Review"?"Review torrent before downloading":t.Detail);
                 if(!t.Removing && next=="Complete" && state.Items.Where(x=>x.Batch==t.Batch).All(x=>x.State=="Complete"))
                     Alert(t,"Download complete");
             }

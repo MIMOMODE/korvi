@@ -27,7 +27,8 @@ static partial class Checks
         public TaskCompletionSource TailRequested {get;}=new(TaskCreationOptions.RunContinuationsAsynchronously);
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage req,CancellationToken ct){
             Interlocked.Increment(ref attempts);
-            if(req.RequestUri!.Host=="expired.test") return new(HttpStatusCode.Gone);
+            if(req.RequestUri!.Host=="flaky.test" && attempts==1)return new(HttpStatusCode.ServiceUnavailable);
+            if(req.RequestUri.Host=="expired.test") return new(HttpStatusCode.Gone);
             if(req.Headers.Range==null)return new HttpResponseMessage(HttpStatusCode.OK){Content=new ByteArrayContent(Content)};
             var range=req.Headers.Range.Ranges.Single();
             int start=(int)range.From!.Value,end=(int)Math.Min(range.To??long.MaxValue,Content.Length-1);
@@ -57,6 +58,7 @@ static partial class Checks
         try{
             Directory.CreateDirectory(root);
             await CheckSetup(root);
+            await RecoveryTests(root);
             var fake=new Peer();
             var http=new HttpTransfers(()=>0,fake);
             string url="https://mirror.test/file.bin";
@@ -340,6 +342,7 @@ static partial class Checks
             await MirrorTests(root);
             await SpeedTests(root);
             await ExtractionTests(root);
+            await RangeRecovery(root,largePeer.Content);
             await RemovalTests(root,largePeer.Content,payload);
             await ArticleTests(root,payload);
             report.Add("ALL PASSED");

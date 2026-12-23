@@ -1,9 +1,11 @@
 # Release history
 
-## 1.2 · Brave and Zen support
+## 1.2 · Automatic retries, Brave and Zen support
 
 [Download Korvi 1.2](https://github.com/MIMOMODE/korvi/releases/tag/v1.2) · [Release notes and verification](docs/RELEASE-1.2.md)
 
+- Korvi Manager retries interrupted HTTPS files up to six times while the rest of the batch continues. Expand a batch to see the next attempt. Scheduled retries survive restarts and respect server delays.
+- If you already have the original 1.2 build, rerun the updated installer to get automatic retries.
 - Choose Brave or Zen in Windows setup. Brave opens Extensions and uses the Chromium folder. Zen opens the temporary add-on page and uses the Firefox manifest.
 - Keep each browser family’s native messaging registration and add-on files when switching browsers.
 

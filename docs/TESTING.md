@@ -2,9 +2,13 @@
 
 ## 1.2 release checks
 
-The Windows suite passed 151 extension tests and 306 desktop assertions. The UI checks covered five browser choices, guide text, the copied path and missing-browser recovery. Separate installation checks covered clean installs, switching browser families and preserving both native host manifests.
+The Windows suite passed 151 extension tests and 340 desktop assertions. The UI checks covered five browser choices, guide text, the copied path and missing-browser recovery. Separate installation checks covered clean installs, switching browser families and preserving both native host manifests.
 
 The 1.2 popup passed the offline Chromium checks for four sample files, the queue and all three languages. Zen loaded the 1.2 add-on and displayed the popup in a temporary profile. The installer and suite passed project signature and SHA-256 verification.
+
+### Automatic retries
+
+Simulated hosts dropped connections, returned empty responses, requested a longer delay and supplied expired links. The tests verified that other files could use the free slot, a restarted transfer resumed at byte 2,048, and a failed parallel stream in Full speed mode recovered with the expected file hash. They also checked the retry limit and that pausing, cancelling or removing a file stopped retries. In the Windows tray test, the last file recovered from HTTP 503 without a click.
 
 ### Browser compatibility
 

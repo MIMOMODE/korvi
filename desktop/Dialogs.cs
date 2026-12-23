@@ -7,7 +7,7 @@ sealed partial class Window
 {
     internal static bool CanPause(Transfer t)=>t.State is "Queued" or "Waiting" or "Connecting" or "Downloading" or "Checking" or "Refresh" or "Metadata";
     static bool Allowed(Transfer t,string cmd)=>!t.Removing && cmd switch{
-        "pause"=>CanPause(t),"resume"=>t.State=="Paused","retry"=>t.State is "Failed" or "Cancelled",
+        "pause"=>CanPause(t),"resume"=>t.State=="Paused","retry"=>t.State is "Failed" or "Cancelled" or "Waiting" or "Refresh",
         "remove" or "delete"=>true,
         "extract"=>t.ExtractionFailed && !t.RepairCheckFailed && t.FromOnlineFix && !t.Busy,
         "review"=>t.State=="Review" && !t.Busy,

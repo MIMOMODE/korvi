@@ -216,7 +216,7 @@ static class Bridge
                 }).ToArray();
                 var renew=all.Where(t=>t.State=="Refresh" && t.RetryAt<=DateTime.UtcNow).Take(6)
                     .Select(t=>new{t.Id,t.Name,t.Page,t.DataNodes,t.FileKeeper,t.Renewals}).ToArray();
-                return new {fitGirlMagnet=true,onlineShare=true,browserTorrent=true,catalogMagnet=true,selectiveRepack=true,fileKeeperTorrent=true,audioPacks=true,progress,renew,batches=all.Select(t=>t.Batch).Distinct().ToArray(),gaming=m.Settings.Gaming,busy=all.Any(t=>t.Busy),pending=all.Any(t=>t.Busy || t.State is "Queued" or "Refresh")};
+                return new {fitGirlMagnet=true,onlineShare=true,browserTorrent=true,catalogMagnet=true,selectiveRepack=true,fileKeeperTorrent=true,audioPacks=true,progress,renew,batches=all.Select(t=>t.Batch).Distinct().ToArray(),gaming=m.Settings.Gaming,busy=all.Any(t=>t.Busy),pending=all.Any(t=>t.Busy || t.State is "Queued" or "Waiting" or "Refresh")};
             }
             case "renew":
                 m.Control(Get("id"),"renew",cmd.GetProperty("source").GetString());

@@ -212,7 +212,7 @@ sealed partial class TransferList:ListBox
         float bar=stats-progress-30;
         bool checking=group==null && t.Torrent && frame.State=="Checking";
         double pct=checking || (group!=null && frame.Size<=0)?frame.Check:frame.Size>0?Math.Clamp(100.0*frame.Bytes/frame.Size,0,100):-1;
-        string label=frame.Removing?"Removing…":group!=null?frame.State:t.RepairCheckFailed?"Repair failed":t.ExtractionFailed?"Unpack failed":frame.Mirror?"Web mirror":frame.State;
+        string label=frame.Removing?"Removing…":frame.State=="Waiting"?"Retrying":group!=null?frame.State:t.RepairCheckFailed?"Repair failed":t.ExtractionFailed?"Unpack failed":frame.Mirror?"Web mirror":frame.State;
         g.TextAt(label,progress,9,bar-54,22,13,group==null && t.ExtractionFailed?Red:color,true);
         g.TextAt(pct>=0?$"{pct:0.#}%":"—",progress+bar-54,9,54,22,12,Soft,true,StringAlignment.Far);
         g.Box(progress+2,40,bar-2,5,3,Hex(0x343747));

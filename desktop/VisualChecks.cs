@@ -122,6 +122,24 @@ sealed partial class Window
                 opera.ShowDialog();
             }
             Require(!view.timer.Enabled,"No timer when idle");
+            // Exercise the actual timer with no siblings and no manual Tick calls.
+            using(var retryManager=new Manager(Path.Combine(path,"retry-ui"),path,new Checks.Peer{Content="data"u8.ToArray()}))
+            using(var background=new Window(retryManager,true){preview=true,StartPosition=FormStartPosition.Manual,Location=new(-5000,-5000)}){
+                background.tray.Visible=false;
+                retryManager.Add(Guid.NewGuid().ToString(),"Retry fixture",[new("sample.rar",["https://flaky.test/file"],Notify:false)]);
+                var retry=retryManager.List().Single();
+                background.Show();
+                bool waited=false;
+                var end=DateTime.UtcNow.AddSeconds(9);
+                while(DateTime.UtcNow<end && retry.State!="Complete"){
+                    Application.DoEvents();
+                    if(retry.State=="Waiting" && !retry.Busy && background.timer.Enabled &&
+                        Bucket(retry)==2 && !background.Visible)waited=true;
+                    Thread.Sleep(15);
+                }
+                Require(waited && retry.State=="Complete" && retry.Bytes==4,"Last file retries automatically in tray");
+                background.exit=true;background.Close();
+            }
             Capture(view,"empty");
             m.Add(Guid.NewGuid().ToString(),"Distant Shores · Deluxe Edition",
                 [..Enumerable.Range(1,4).Select(i=>new Input($"Distant_Shores.part{i:000}.rar",["https://sample.test/file"]))]);
@@ -270,7 +288,7 @@ sealed partial class Window
             view.Reveal();
             m.Configure(m.Settings with{OnClose=CloseAction.Exit});
             view.Close();Require(view.IsDisposed,"Exit action");
-            File.WriteAllText(Path.Combine(path,"visual.txt"),"PASS Chrome, Opera, Firefox, Brave and Zen setup screens, missing browser fallback, failed Opera launch and retry, window layouts, collapsible groups, drag selection, stable progress refresh, search, filters, extraction settings, modes, multi-select delete, close preference, tray and exit");
+            File.WriteAllText(Path.Combine(path,"visual.txt"),"PASS tray retry, Chrome, Opera, Firefox, Brave and Zen setup screens, missing browser fallback, failed Opera launch and retry, window layouts, collapsible groups, drag selection, stable progress refresh, search, filters, extraction settings, modes, multi-select delete, close preference, tray and exit");
             return 0;
         }catch(Exception ex){File.WriteAllText(Path.Combine(path,"visual.txt"),ex.ToString());return 1;}
     }

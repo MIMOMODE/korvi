@@ -58,7 +58,9 @@ sealed partial class HttpTransfers : IDisposable
             if(from.HasValue) request.Headers.Range=new RangeHeaderValue(from,to);
             using var timeout=CancellationTokenSource.CreateLinkedTokenSource(ct);
             timeout.CancelAfter(TimeSpan.FromSeconds(30));
-            var response=await client.SendAsync(request,HttpCompletionOption.ResponseHeadersRead,timeout.Token);
+            HttpResponseMessage response;
+            try{response=await client.SendAsync(request,HttpCompletionOption.ResponseHeadersRead,timeout.Token);}
+            catch(IOException e){throw new HttpRequestException("Connection interrupted",e);}
             if((int)response.StatusCode is >=300 and <400 && response.Headers.Location is Uri redirect){
                 response.Dispose();
                 if(!allowRedirects)throw new InvalidDataException("Unexpected torrent redirect");
@@ -66,9 +68,15 @@ sealed partial class HttpTransfers : IDisposable
                 continue;
             }
             try {
+                if(response.StatusCode is HttpStatusCode.TooManyRequests or HttpStatusCode.ServiceUnavailable &&
+                   response.Headers.RetryAfter is {} retry){
+                    var until=retry.Date?.UtcDateTime ?? DateTime.UtcNow.Add(retry.Delta!.Value);
+                    throw new RetryAfterException(response.StatusCode,until);
+                }
                 response.EnsureSuccessStatusCode();
                 string? type=response.Content.Headers.ContentType?.MediaType;
-                if(type is "text/html" or "application/xhtml+xml" or "application/javascript" or "application/json"
+                if(type is "text/html" or "application/xhtml+xml")throw new HostPageException();
+                if(type is "application/javascript" or "application/json"
                     or "application/x-msdownload" || response.Content.Headers.ContentEncoding.Count>0)
                     throw new InvalidDataException("The host returned a page or executable");
                 return response;
@@ -188,7 +196,10 @@ sealed partial class HttpTransfers : IDisposable
                     CheckRange(res,offset,end-1,total);
                     if(tag!=null && tag!=Tag(res)) throw new InvalidDataException("The remote file changed");
                 }
-                using var input=await res.Content.ReadAsStreamAsync(token);
+                Stream body;
+                try{body=await res.Content.ReadAsStreamAsync(token);}
+                catch(IOException e){throw new HttpRequestException("Cannot open response stream",e);}
+                using var input=body;
                 int capacity=target==null?65536:131072;
                 int pending=0;
                 var buffer=System.Buffers.ArrayPool<byte>.Shared.Rent(capacity);
@@ -199,7 +210,11 @@ sealed partial class HttpTransfers : IDisposable
                         idle.CancelAfter(TimeSpan.FromSeconds(40));
                         int size=capacity-pending;
                         if(limit>0)size=Math.Min(size,Math.Clamp(limit*64,1024,65536));
-                        int n=await input.ReadAsync(buffer.AsMemory(pending,size),idle.Token);
+                        int n;
+                        // ResponseHeadersRead exposes socket failures as IOExceptions.
+                        // Only translate the network read. Disk errors must stay terminal.
+                        try{n=await input.ReadAsync(buffer.AsMemory(pending,size),idle.Token);}
+                        catch(IOException e){throw new HttpRequestException("Response interrupted",e);}
                         idle.CancelAfter(Timeout.Infinite);
                         if(n==0)break;
                         if(total>0 && n>end-offset-pending)throw new InvalidDataException("Oversized response");
@@ -218,7 +233,7 @@ sealed partial class HttpTransfers : IDisposable
                         item.AddBytes(pending);
                         pending=0;
                     }
-                    if(total>0 && offset!=end)throw new EndOfStreamException("Incomplete response");
+                    if(total>0 && offset!=end)throw new HttpRequestException("Incomplete response");
                     file?.Flush(true);
                 }finally{System.Buffers.ArrayPool<byte>.Shared.Return(buffer);}
             } catch {cancel.Cancel();throw;}
@@ -254,7 +269,7 @@ sealed partial class HttpTransfers : IDisposable
             item.State="Checking";
         }
         if(inline){
-            if(item.Bytes==0)throw new InvalidDataException("Empty file");
+            if(item.Bytes==0)throw new HttpRequestException("Empty response");
             CheckContent(header.AsSpan(0,(int)Math.Min(item.Bytes,512)));
             item.Size=item.Bytes;
         }else if(!direct){

@@ -97,7 +97,10 @@ sealed class Transfer
     public long FirstPartSize {get;set;}
     public int ActiveSource {get;set;}
     public int Renewals {get;set;}
+    public int RetryCount {get;set;}
     public DateTime RetryAt {get;set;}
+    // Browser resolution has a 120 s timeout. Allow one background poll as well.
+    [JsonIgnore] public DateTime RetryDue=>State=="Refresh"?RetryAt.AddSeconds(150):RetryAt;
     [JsonIgnore] public long Speed;
     [JsonIgnore] public int Streams;
     [JsonIgnore] public long Previous;
@@ -140,8 +143,12 @@ static class Store
                 state.Settings.Validate();
                 foreach(var t in state.Items){
                     if(t.FolderName!=null) Guard.FileName(t.FolderName);
-                    if(t.State is "Connecting" or "Downloading" or "Checking" or "Metadata" or "Stopping" or "Waiting")
+                    if(t.State is "Connecting" or "Downloading" or "Checking" or "Metadata" or "Stopping" ||
+                       t.State=="Waiting" && t.RetryCount==0)
                         t.State="Queued";
+                    if(t.State=="Refresh" && t.RetryCount==0){
+                        t.RetryCount=1;t.RetryAt=DateTime.UtcNow;
+                    }
                     if(t.State=="Extracting") t.State="Complete";
                     if(t.Unpacked && t.FromOnlineFix && t.Detail.StartsWith("Extraction failed.",StringComparison.Ordinal)){
                         t.Unpacked=false;t.ExtractionFailed=false;t.Detail="Waiting for Online-Fix extraction";

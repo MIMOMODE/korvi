@@ -247,13 +247,21 @@ sealed partial class Window:Form
         bool foreground=Visible && WindowState!=FormWindowState.Minimized;
         if(foreground)Render(all,true);
         // A native command or a completed worker posts Wake. No idle polling.
-        if(live || all.Any(t=>t.State=="Queued")){
-            timer.Interval=!live?15000:!foreground?3000:manager.Settings.Gaming?2000:1000;
-            timer.Start();
+        int delay=live?(!foreground?3000:manager.Settings.Gaming?2000:1000):int.MaxValue;
+        var now=DateTime.UtcNow;
+        foreach(var t in all){
+            if(t.State=="Queued")delay=Math.Min(delay,15000);
+            if(t.State is "Waiting" or "Refresh"){
+                // Wake on the next retry even if this is the only file left.
+                var remaining=(t.RetryDue-now).TotalMilliseconds;
+                int wait=remaining<=0?15000:(int)Math.Clamp(Math.Ceiling(remaining),100,60000);
+                delay=Math.Min(delay,wait);
+            }
         }
+        if(delay!=int.MaxValue){timer.Interval=delay;timer.Start();}
     }
     static int Bucket(Transfer t)=>t.Busy?1:t.ExtractionFailed?5:t.State switch{
-        "Queued"=>2,"Paused"=>3,"Complete"=>4,_=>5
+        "Queued" or "Waiting" or "Refresh"=>2,"Paused"=>3,"Complete"=>4,_=>5
     };
     static int TabExtra(int count)=>count>99?12:count>9?6:0;
     void Render(Transfer[]? all=null,bool sample=false){

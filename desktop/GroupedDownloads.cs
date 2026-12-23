@@ -11,7 +11,7 @@ sealed partial class TransferList
         public override string ToString()=>First.Title+" · "+Files.Length+" files";
         public Frame Summary(){
             long bytes=0,size=0,speed=0;
-            int done=0,running=0,failed=0,paused=0,queued=0;
+            int done=0,running=0,failed=0,paused=0,queued=0,retrying=0;
             bool totalKnown=true,removing=false;
             double partial=0;
             foreach(var file in Files){
@@ -22,12 +22,13 @@ sealed partial class TransferList
                 if(file.State=="Complete" && !file.ExtractionFailed)done++;
                 else if(file.Busy)running++;
                 else if(file.State=="Queued")queued++;
+                else if(file.State is "Waiting" or "Refresh")retrying++;
                 else if(file.State=="Paused")paused++;
                 else failed++;
                 if(file.Size>0)partial+=Math.Clamp((double)n/file.Size,0,1);
             }
-            string state=running>0?speed>0?"Downloading":"Active":queued>0?"Queued":failed>0?"Attention":paused>0?"Paused":"Complete";
-            string detail=$"{Files.Length} files  ·  {done} complete"+(failed>0?$"  ·  {failed} need attention":running>0?$"  ·  {running} active":"");
+            string state=running>0?speed>0?"Downloading":"Active":queued>0?"Queued":failed>0?"Attention":retrying>0?"Retrying":paused>0?"Paused":"Complete";
+            string detail=$"{Files.Length} files  ·  {done} complete"+(failed>0?$"  ·  {failed} need attention":retrying>0?$"  ·  {retrying} retrying":running>0?$"  ·  {running} active":"");
             // Until all HTTP lengths are known, progress is measured per file.
             return new(state,detail,removing,bytes,totalKnown?size:0,speed,(int)(partial*100/Files.Length),false);
         }

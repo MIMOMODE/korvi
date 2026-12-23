@@ -6,7 +6,9 @@
 
 ![Korvi Manager showing a collapsed batch alongside a single download](docs/manager.png)
 
-**New in 1.2** — Choose **Brave** or **Zen** in the installer. Brave loads the extension folder. Zen loads a temporary add-on that you need to reload after each browser restart. [See both setup screens](docs/GUIDE.md#install-the-windows-suite).
+**Updated in 1.2** — Korvi Manager automatically retries interrupted HTTPS downloads up to six times. Expand a batch to see when each file will retry. If you installed 1.2 before this fix, run the updated installer to get it.
+
+Choose **Brave** or **Zen** in the installer. Brave loads the extension folder. Zen loads a temporary add-on that you need to reload after each browser restart. [See both setup screens](docs/GUIDE.md#install-the-windows-suite).
 
 Click the arrow beside a batch to see its files. Drag from empty space to select several rows, or hold Ctrl while dragging to extend the selection. [See the expanded view](docs/GUIDE.md#download-controls).
 
@@ -19,7 +21,7 @@ Click the arrow beside a batch to see its files. Drag from empty space to select
 
 ## Install Korvi on Windows
 
-**Upgrading from 1.0 or 1.1?** Let active downloads finish or pause them. Exit Manager from the tray, run the new installer for the same browser and reload Korvi on the extensions page. Your settings and download library stay in place.
+**Already have Korvi?** Let active downloads finish or pause them. Exit Manager from the tray, run the new installer for the same browser and reload Korvi on the extensions page. Your settings and download library stay in place.
 
 **[Download Korvi for Windows x64](https://github.com/MIMOMODE/korvi/releases/download/v1.2/Korvi-Manager-v1.2-setup.exe)**. This single EXE includes Korvi Manager and the browser extension. You can delete the installer after setup.
 
