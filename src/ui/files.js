@@ -2,6 +2,7 @@ import {t} from "../core/i18n.js";
 import {mirrorURL} from "../core/links.js";
 import {directReady,fileLabel,outputLink} from "../core/jdownloader.js";
 import {active} from "../core/preferences.js";
+import {renderPacks} from "./packs.js";
 
 const $=id=>document.getElementById(id);
 export const translate=x=>x?.key ? t(x.key,...(x.args || []).map(translate)) : String(x ?? "");
@@ -69,6 +70,12 @@ export function renderFiles(job,lang) {
   const busy=active(job.phase);
   const mode=$("mode").value;
   const rows=$("rows");
+  const show=renderPacks(job,lang,busy);
+  rows.hidden=$("fileTools").hidden=!show;
+  if(!show){
+    $("empty").hidden=true;
+    return;
+  }
   if(rows.dataset.id!==job.id || rows.childElementCount!==job.items.length){
     rows.dataset.id=job.id;
     const fragment=document.createDocumentFragment();
@@ -120,8 +127,14 @@ export function renderActions(job,list,pending,busy,manager) {
     value==="page" ? t("pagesHint") :
     value==="readyOnly" ? t("partial",available,list.length) :
     provider[value] ? t("mixed",available,pending,provider[value]) :
+    job.phase==="choosing" ? "" :
     pending && manager && available ? t("managerPartial",available) : pending ? t("pending",pending) : "";
   for(const id of ["copyAll","save","send"]) $(id).disabled=busy || !list.length || !!(pending && value==="direct");
+  const preparing=job.phase==="choosing" && value==="direct";
+  $("copyAll").hidden=$("save").hidden=preparing;
+  $("prepareLinks").hidden=!preparing;
+  $("prepareLinks").disabled=busy || !list.length;
+  if(preparing)$("send").disabled=busy || !list.length;
   if(unavailable || unsupported) $("send").disabled=true;
 }
 

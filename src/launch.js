@@ -44,6 +44,7 @@ async function badge() {
     else if(active(job.phase)) text=list.length ? Math.floor(done*100/list.length)+"%" : "…";
     else if(["sent","complete"].includes(job.phase)) {text="✓";color="#007764";}
     else if(job.phase==="paused") text="Ⅱ";
+    else if(job.phase==="choosing") text="…";
     else {text="!";color="#a04020";}
   }
   await Promise.all([chrome.action.setBadgeBackgroundColor({color}),chrome.action.setBadgeText({text})]);
@@ -256,9 +257,9 @@ async function dispatch(action,sender) {
       await openResult(entry.id);
     } else if(!entry && (controller || nextGame(line)) && job?.url!==address.href) {
       await enqueue(address.href);
-    } else if(!entry && !controller && !(job?.url===address.href && job.submitted)) {
+    } else if(!entry && !controller && !(job?.url===address.href && (job.submitted || job.phase==="choosing"))) {
       job=newJob(address,settings);
-      start({type:"start",tabId:sender.tab.id});
+      start({type:"start",tabId:sender.tab.id,pickPacks:true});
     }
     await chrome.action.openPopup({windowId:sender.tab.windowId}).catch(()=>{});
     return pageStatus(address.href);
@@ -344,7 +345,7 @@ async function dispatch(action,sender) {
     if(line.games.some(g=>g.url===address.href && g.phase==="queued")) throw problem("duplicateGame");
     const profile=entry ? {...settings,packs:entry.packs,extras:entry.extras,auto:false} : settings;
     job=newJob(address,profile,entry,checkMirrors(action.mirrors));
-    start(action);
+    start({...action,pickPacks:true});
     return;
   }
   if(!job || job.id!==action.id) throw problem("noFiles");
@@ -378,7 +379,11 @@ async function dispatch(action,sender) {
     }
     case "select":
       for(const i of action.indices) if(job.items[i]) job.items[i].checked=!!action.value;
-      job.phase=chosen(job).length && chosen(job).every(directReady) ? "complete" : "partialJob";
+      if(job.phase!=="choosing"){
+        const selected=chosen(job);
+        job.phase=selected.length && selected.every(directReady) ? "complete" :
+          job.packPicker && !job.submitted && selected.every(i=>directReady(i) || i.state==="waiting") ? "choosing" : "partialJob";
+      }
       break;
     case "retry":
     case "backup":

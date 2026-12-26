@@ -1,3 +1,4 @@
+import {bindPacks} from "./packs.js";
 import {bindCapture,capturePrompt} from "./capture.js";
 import {bindManager,managerView} from "./manager.js";
 import {fileHost} from "../core/browser-torrent.js";
@@ -129,13 +130,17 @@ function render() {
   $("actions").hidden=true;
   $("updateCheck").disabled=busy;
   $("recover").hidden=!job?.items.length || busy;
-  $("overrides").hidden=busy || (job && !job.items.some(i=>i.checked && !directReady(i)));
+  $("overrides").hidden=busy || job?.phase==="choosing" || (job && !job.items.some(i=>i.checked && !directReady(i)));
   $("clear").hidden=!$("address").value;
   if(panel==="history") renderHistory(recent,job,language);
   if($("jdDialog").open && job?.phase!=="jdWait") $("jdDialog").close();
   companion({settings,job});
   managerView(settings,job);
   if(!job) return;
+  const choosing=job.phase==="choosing";
+  $("progress").hidden=$("count").parentElement.hidden=choosing;
+  if(choosing)$("mode").value="direct";
+  $("mode").hidden=choosing;
   const list=chosen(job);
   const ready=list.filter(directReady);
   const pending=list.length-ready.length;
@@ -161,7 +166,7 @@ function render() {
   }
   if(ready.some(i=>i.external)) groups.push(new URL(job.url).hostname);
   $("mirrors").textContent=groups.join(" · ");
-  $("detail").textContent=job.phase==="sent" ? (job.nativeBatch?"":t("sent",job.sendCount)) :
+  $("detail").textContent=choosing ? t("pickHint") : job.phase==="sent" ? (job.nativeBatch?"":t("sent",job.sendCount)) :
     job.phase==="sending" ? t(job.settings.manager?"managerSending":"sending") :
     job.phase==="complete" && settings.manager && !job.submitted && ready.length && !pending ? t("managerReady") :
     translate(job.detail) || (busy?t("bgHint"):"");
@@ -170,19 +175,19 @@ function render() {
   if (job.problem) warnings.push(translate(job.problem));
   if (job.mirrorProblem) warnings.push(translate(job.mirrorProblem));
   if (job.phase==="jdUnknown" && !job.problem) warnings.push(t("jdUnknown"));
-  if(!busy && pending && !job.attachmentName && job.phase!=="sent" && job.problem?.key!=="firstMissing"){
+  if(!choosing && !busy && pending && !job.attachmentName && job.phase!=="sent" && job.problem?.key!=="firstMissing"){
     warnings.push(pendingSummary(list,job.deferredReason));
   }
   $("warning").textContent=warnings.join(" ");
-  $("issues").hidden=busy || !pending || !!job.attachmentName;
+  $("issues").hidden=choosing || busy || !pending || !!job.attachmentName;
   const blocked=list.find(i=>!i.direct && i.state==="blocked");
   $("verify").hidden=!!job.attachmentName || busy || (job.items.length>0 && !blocked);
   $("verify").querySelector("span").textContent=blocked ? t("open","FuckingFast") : t("sourcePage");
   $("verify").setAttribute("aria-label",$("verify").textContent);
-  $("retry").hidden=!!job.attachmentName || busy || (!!job.items.length && !pending);
+  $("retry").hidden=choosing || !!job.attachmentName || busy || (!!job.items.length && !pending);
   $("retry").querySelector("span").textContent=t(job.phase==="paused"?"resume":"retry");
-  $("fitGirlTorrent").hidden=busy || !settings.manager || !job.fitGirlTorrent || job.submitted || !pending;
-  $("refresh").hidden=busy || !job.items.length;
+  $("fitGirlTorrent").hidden=choosing || busy || !settings.manager || !job.fitGirlTorrent || job.submitted || !pending;
+  $("refresh").hidden=choosing || busy || !job.items.length;
   $("alerts").hidden=!!(!warnings.length && $("verify").hidden && $("retry").hidden && $("refresh").hidden);
   $("fileTools").hidden=!job.items.length;
   renderActions(job,list,pending,busy,settings.manager);
@@ -346,7 +351,10 @@ function bindControls() {
     const id=job.id;
     if(await ask("fitGirlConfirm","fitGirlTorrent"))await command("fitGirlTorrent",{id,confirmed:true});
   };
+  bindPacks(command,render);
+  $("prepareLinks").onclick=()=>command("retry",{mirrors:mirrors()});
   $("issues").onclick=()=>{
+    $("fileDisclosure").setAttribute("aria-expanded","true");
     $("searchFile").value="";
     $("kind").value="todo";
     renderFiles(job,language);

@@ -6,6 +6,8 @@ sealed partial class TransferList
 {
     // Route pointer messages through the list itself so the test covers
     // hit testing and release over a command button, not just selection math.
+    internal Bitmap? SelectionSurface;
+    internal void EscapeSelection()=>OnKeyDown(new KeyEventArgs(Keys.Escape));
     internal void Pointer(int message,int x,int y){
         var input=Message.Create(Handle,message,(IntPtr)(message==0x202?0:1),(IntPtr)((y<<16)|(x&65535)));
         WndProc(ref input);
@@ -237,6 +239,39 @@ sealed partial class Window
             view.list.Pointer(0x202,24,row+2);
             Require(!view.list.Capture,"Releasing an empty-space drag releases capture");
             Require(view.list.SelectedFiles().SequenceEqual(items.Skip(4)),"Drag upward from empty space selects a file");
+            // Reuse a single surface across paint events. Starting fresh on
+            // each paint would mask trails over the native list's blank area.
+            using(var canvas=new Bitmap(view.list.ClientSize.Width,view.list.ClientSize.Height)){
+                view.list.SelectionSurface=canvas;
+                using(var g=Graphics.FromImage(canvas))g.Clear(view.list.BackColor);
+                int emptyY=2*row+10,anchor=2*row+40,baseColor=view.list.BackColor.ToArgb();
+                Require(anchor<canvas.Height,"Selection test needs space below the last row");
+                foreach(var reason in new[]{"release","outside","capture","escape","cancel"}){
+                    view.list.Pointer(0x201,180,anchor);
+                    view.list.Pointer(0x200,22,row+3);
+                    view.list.Update();
+                    int tint=canvas.GetPixel(70,emptyY).ToArgb();
+                    Require(tint!=baseColor && canvas.GetPixel(180,anchor).ToArgb()!=baseColor,"Drag draws a fill and border");
+                    view.list.Refresh();
+                    Require(canvas.GetPixel(70,emptyY).ToArgb()==tint,"Repainting the same selection cannot darken it");
+                    view.list.Pointer(0x200,110,row+4);
+                    view.list.Update();
+                    Require(canvas.GetPixel(70,emptyY).ToArgb()==baseColor && canvas.GetPixel(120,emptyY).ToArgb()==tint,
+                        "Shrinking the drag removes the previous rectangle");
+                    switch(reason){
+                        case "outside":view.list.Pointer(0x200,-12,-3);view.list.Update();view.list.Pointer(0x202,-12,-3);break;
+                        case "capture":view.list.Capture=false;break;
+                        case "escape":view.list.EscapeSelection();break;
+                        case "cancel":view.list.Pointer(0x1f,0,0);break;
+                        default:view.list.Pointer(0x202,110,row+4);break;
+                    }
+                    Require(!view.list.Capture && view.list.SelectedFiles().Contains(items[4]),"Files stay selected after "+reason);
+                    for(int y=2*row;y<=anchor+1;y++)
+                        for(int x=0;x<=181;x++)
+                            Require(canvas.GetPixel(x,y).ToArgb()==baseColor,"No selection pixels left after "+reason);
+                }
+                view.list.SelectionSurface=null;
+            }
             view.list.ClearSelected();
             Capture(view,"active");
             view.list.SetSelected(0,true);
@@ -377,7 +412,7 @@ sealed partial class Window
             view.Reveal();
             m.Configure(m.Settings with{OnClose=CloseAction.Exit});
             view.Close();Require(view.IsDisposed,"Exit action");
-            File.WriteAllText(Path.Combine(path,"visual.txt"),"PASS tray retry, Chrome, Opera, Firefox, Brave and Zen setup screens, missing browser fallback, failed Opera launch and retry, window layouts, collapsible groups, drag selection, stable progress refresh, search, filters, inline transfer validation, torrent input, settings navigation, schedule previews, notification toggles, extraction settings, modes, multi-select delete, close preference, tray and exit");
+            File.WriteAllText(Path.Combine(path,"visual.txt"),"PASS tray retry, Chrome, Opera, Firefox, Brave and Zen setup screens, missing browser fallback, failed Opera launch and retry, window layouts, collapsible groups, drag selection and pixel cleanup, stable progress refresh, search, filters, inline transfer validation, torrent input, settings navigation, schedule previews, notification toggles, extraction settings, modes, multi-select delete, close preference, tray and exit");
             return 0;
         }catch(Exception ex){File.WriteAllText(Path.Combine(path,"visual.txt"),ex.ToString());return 1;}
     }

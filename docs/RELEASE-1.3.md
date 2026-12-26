@@ -1,8 +1,20 @@
 ## [Download Korvi 1.3 for Windows x64](https://github.com/MIMOMODE/korvi/releases/download/v1.3/Korvi-Manager-v1.3-setup.exe)
 
-**Already running 1.3?** Download the EXE again to get MP4 and MP3 buttons on supported players, automatic media setup and a fix for expired YouTube links. The version number is unchanged, so **Check for updates** will skip this build.
+**Already running 1.3?** Download the updated EXE and reload Korvi in your browser. **Check for updates** skips builds with the same version number.
 
 [English guide](https://github.com/MIMOMODE/korvi/blob/v1.3/docs/GUIDE.md) · [Guide illustré en français](https://github.com/MIMOMODE/korvi/blob/v1.3/docs/GESTIONNAIRE-FR.md) · [العربية](https://github.com/MIMOMODE/korvi/blob/v1.3/docs/README.txt)
+
+### Choose the files you want
+
+On a FitGirl page with separate packs, click **Download with Korvi**. Keep **Game** selected, clear **Languages** and **Options**, then expand **Languages** and choose **French**. In this example, Korvi selects 145 game files and four French volumes. It skips the 52 multiplayer volumes, the bonus file and a standalone executable.
+
+| Select the language pack | Check the 149 selected files |
+| --- | --- |
+| ![The French pack with four parts selected](https://raw.githubusercontent.com/MIMOMODE/korvi/v1.3/docs/fitgirl-languages-en.png) | ![Game and French selected, with optional files unchecked](https://raw.githubusercontent.com/MIMOMODE/korvi/v1.3/docs/fitgirl-selection-en.png) |
+
+Choose **Links only** to check the links without starting a transfer, or **Start in Korvi Manager** to send the complete selection. Korvi now handles FileKeeper’s per-file form. Keep the browser open while the counter advances. A countdown for each file can take several minutes on a large batch.
+
+The [live test](https://github.com/MIMOMODE/korvi/blob/v1.3/docs/TESTING.md#live-transfer-and-pause) confirmed that Manager received all 149 entries and wrote the first 1,024 bytes. All files stayed paused after a restart.
 
 ### Install or update Korvi
 
@@ -34,6 +46,7 @@ Your FitGirl, DODI and Online-Fix workflow stays available, including the choice
 
 ![Korvi Manager with a collapsed group and a completed archive](https://raw.githubusercontent.com/MIMOMODE/korvi/v1.3/docs/manager.png)
 
+- Drag from empty space in the download list to select several files. Release the mouse to clear the purple rectangle and keep the files selected. Hold **Ctrl** to add to the selection.
 - Press **Ctrl+I** to paste HTTPS links or open a TXT list. Check names, duplicates and destinations before adding up to 3,000 files.
 - Press **Ctrl+M** to save a supported HLS or DASH video on demand or export a local audio track. Choose **Original** for stream copy, or MP3, AAC, Opus, FLAC or WAV for conversion.
 - Open **… → Details → Diagnostics** for a report you can preview and copy without URLs, file names or personal paths.
@@ -46,18 +59,18 @@ Your FitGirl, DODI and Online-Fix workflow stays available, including the choice
 <details>
 <summary>Verify the installer</summary>
 
-Open PowerShell in the download folder and run `Get-FileHash -Algorithm SHA256 -LiteralPath ".\Korvi-Manager-v1.3-setup.exe"`. The installer is 54,391,457 bytes.
+Open PowerShell in the download folder and run `Get-FileHash -Algorithm SHA256 -LiteralPath ".\Korvi-Manager-v1.3-setup.exe"`. The installer is 54,402,321 bytes.
 
 **SHA-256**
 
 ```text
-c15513b9000f92cd281b3e87ef7fcd22493347f883fd4e7304cebe0fa470fadb
+fd9f95600ce5cdfae8f94be787c7cf46a8d433b35cc8abaf8e1706dd0bc328d4
 ```
 
 **Project signature** (ECDSA P-256, SHA-256, IEEE P1363, Base64)
 
 ```text
-h5DCSX8QsOoa8sO516zvwN0ReaBvZ8g9RfX7dfPSz2n8p6WfszVThW93KRQkcy3PAPf32HZE3DKlLM2sREJJJg==
+lW/UrGFvSiwJErR+9ZBE61wBLGP1VdQm6KgTLZ54QtJYolBdvaR0GyUAX4899LmONW/ZmN5CpFB84549Bk0fzg==
 ```
 
 [Verify the signature using the project public key](https://github.com/MIMOMODE/korvi/blob/v1.3/docs/GUIDE.md#verify-a-download). This EXE has no Windows Authenticode signature.

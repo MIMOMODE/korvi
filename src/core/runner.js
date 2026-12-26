@@ -1,3 +1,4 @@
+import {prepareFitGirl} from "./fitgirl.js";
 import {gameURL} from "./sources.js";
 import {knownHost,resolveArticle} from "./article-resolver.js";
 import {sourceURL,extract,addMirrorPaste,mirrorURL} from "./links.js";
@@ -143,7 +144,11 @@ export async function run(job,action,control,save,update) {
     job.items=[item];job.warnings=[];job.noLanguage=false;delete job.fitGirlTorrent;
     job.phase="sent";return;
   }
-  if(action.type==="send") return send(job,action.mode,control,save);
+  // The primary button on the pack picker resolves only the user's
+  // selection. Never send a partial batch as a side effect of a retry.
+  const prepareAndSend=action.type==="send" && action.mode==="direct" && job.packPicker &&
+    chosen(job).some(i=>!directReady(i));
+  if(action.type==="send" && !prepareAndSend) return send(job,action.mode,control,save);
   if(!job.items.length) {
     const url=sourceURL(job.url);
     job.phase="reading";
@@ -181,6 +186,7 @@ export async function run(job,action,control,save,update) {
     job.mirrorPastes=data.mirrorPastes || [];
     job.warnings=data.warnings || [];
     job.listFailure=data.listFailure;
+    job.onlyMirrorFailure=data.onlyMirrorFailure;
     // A single explicitly requested file takes precedence over pack defaults.
     const profile=url.hostname==="fuckingfast.co" ? {packs:[],extras:true} : job.settings;
     job.noLanguage=applyPreferences(job.items,profile,job.overrides);
@@ -192,6 +198,15 @@ export async function run(job,action,control,save,update) {
     }
     if(job.review) job.warnings.push(msg("pendingReview"));
     job.overrides={};
+    prepareFitGirl(job);
+    if(job.excluded && !job.items.length)throw problem("managerFileType");
+    if(job.packPicker && action.pickPacks){
+      job.phase="choosing";
+      job.detail=null;
+      // This foreground choice replaces auto-start for this job only.
+      job.settings={...job.settings,auto:false};
+      return;
+    }
   }
   job.phase="resolving";
   job.detail=null;
@@ -225,5 +240,6 @@ export async function run(job,action,control,save,update) {
     await control.monitor?.notify("notifyExtract",job.phase==="complete"?"extractDone":"partialJob",job.title,job.id);
     signal.throwIfAborted();
   }
-  if(automaticReady(job)) await send(job,"direct",control,save);
+  if((prepareAndSend && job.phase==="complete") || automaticReady(job))
+    await send(job,"direct",control,save);
 }

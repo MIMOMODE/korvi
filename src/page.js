@@ -61,7 +61,7 @@
       lang=language;
       button.dir=lang==="ar"?"rtl":"ltr";
       button.toggleAttribute("data-working",busy && !!phase);
-      caption.textContent=copy[lang][queued ? 5 : busy ? (phase ? 1 : 4) : submitted ? 2 : 0];
+      caption.textContent=copy[lang][queued ? 5 : busy ? (phase ? 1 : 4) : submitted || phase==="choosing" ? 2 : 0];
       if((busy || queued) && host.isConnected) timer=setTimeout(refresh,2500);
     } catch {caption.textContent=copy[lang][3];button.disabled=true;}
   }

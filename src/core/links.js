@@ -413,8 +413,19 @@ export async function extract(url,signal,onStatus,liveHTML,automatic=true) {
     ({title,meta,items,pastes,mirrors,mirrorPastes,fitGirlTorrent,reviewLinks} = parseGame(liveHTML || await getText(url,signal),url));
   }
   // Prefer complete URLs from the article. Decrypt supplementary lists locally.
-  const jobs = pastes.map(paste=>[paste,null]);
-  if (game && automatic) jobs.push(...mirrorPastes);
+  // A FitGirl article can include the same list three times inline and
+  // link to the three paste copies. Skip those requests only when all
+  // three hosts independently enumerate exactly the same complete set.
+  const identicalLists=game && url.hostname===FG && items.length>1 &&
+    pastes.length===1 && mirrorPastes.length===2 && new Set(mirrorPastes.map(([,key])=>key)).size===2 &&
+    items.length===mirrors.size && !gaps(items).length &&
+    new Set(items.map(item=>item.name.normalize("NFC"))).size===items.length &&
+    items.every(item=>{
+      const entry=mirrors.get(item.name.normalize("NFC"));
+      return entry?.filekeeper && entry.datanodes;
+    });
+  const jobs = identicalLists ? [] : pastes.map(paste=>[paste,null]);
+  if (game && automatic && !identicalLists) jobs.push(...mirrorPastes);
   for (const [paste,provider] of jobs) {
     signal.throwIfAborted();
     onStatus(provider ? msg("readMirror",mirrorNames[provider]) : msg("readList"));
@@ -453,5 +464,7 @@ export async function extract(url,signal,onStatus,liveHTML,automatic=true) {
   if(reviewLinks.length && !items.length) warnings.push(msg("reviewOnly"));
   if (listFailure) warnings.push(listFailure.detail ? msg("sourceListFailure",failedHost,listFailure.detail) : msg("readFail"));
   if (missing.length) warnings.push(msg("gaps",missing.join(", ") + (missing.length === 10 ? "…" : "")));
-  return {title,meta,items,fitGirlTorrent,reviewLinks,mirrorPastes,warnings,listFailure:!!listFailure,warning:warnings.length ? {toString:()=>warnings.join(" ")} : ""};
+  return {title,meta,items,fitGirlTorrent,reviewLinks,mirrorPastes,warnings,listFailure:!!listFailure,
+    onlyMirrorFailure:!!listFailure && failedHost!=="FuckingFast" && items.length>0 && items.every(i=>!i.onlyMirror),
+    warning:warnings.length ? {toString:()=>warnings.join(" ")} : ""};
 }

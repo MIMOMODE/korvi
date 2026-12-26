@@ -9,8 +9,9 @@ Peers can see your IP address and receive data. Turn this off in the
 extension's Settings before adding a page if you want to review it.
 Hashes cannot prove a file is safe. Leave blocked files in quarantine.
 
-Already on 1.3? Run the installer again to get the player buttons and
-automatic media setup. Reload Korvi in your browser and refresh open tabs.
+Already on 1.3? Download the updated installer for the FitGirl pack
+picker, FileKeeper fix and player buttons. Pause transfers, exit Manager
+from the tray and run setup. Reload Korvi and refresh open browser tabs.
 The update checker skips releases with the same version number.
 
 Published version 1.3 and download verification
@@ -101,9 +102,16 @@ Run Korvi Setup to add another browser. To use JDownloader, choose it in
 the extension’s Settings and open JDownloader on this PC.
 
 Paste one article in Extract, click the button on a supported game page
-or enter up to 40 articles in Queue, one per line. Check your language
-and optional file preferences. FitGirl volume recovery uses matching
-FileKeeper and DataNodes links. Keep the browser open for link renewal.
+or enter up to 40 articles in Queue, one per line. Queued pages use your
+saved preferences.
+
+On a FitGirl page with separate packs, keep Game selected. Clear
+Languages and Options, expand Languages and choose the packs you want.
+Check DLC separately if available. Links only checks the selected files.
+Start in Korvi Manager sends the batch once all its links are ready.
+Keep the browser open for matching FileKeeper and DataNodes links.
+FileKeeper may have a separate countdown for every file.
+
 A batch appears as one row in Korvi Manager. Click its arrow to see each
 file. Drag from empty space to select several rows. Hold Ctrl while
 dragging to add to the selection. If the extension says Send unconfirmed,
@@ -239,8 +247,8 @@ Audio tools ثم Open media وحدد المسار والصيغة ثم اضغط E
 يخفض وضع اللعب الأولوية ويحدّ السرعة ويؤجل فك الضغط. يمكنك تعديل
 الحد وتغيير سلوك إغلاق النافذة من الإعدادات. لكل لعبة جديدة مجلد باسمها.
 
-إذا كنت تستخدم الإصدار 1.3، أعد تشغيل برنامج التثبيت للحصول على أزرار التنزيل
-وضبط الأدوات تلقائيًا. لن يقترح مدقق التحديث إصدارًا يحمل الرقم نفسه.
+إذا كنت تستخدم الإصدار 1.3، نزّل برنامج التثبيت المحدّث لاختيار حزم اللعبة
+والحصول على إصلاح FileKeeper. لن يقترح مدقق التحديث إصدارًا يحمل الرقم نفسه.
 نزّل برنامج التثبيت من GitHub وتحقق من التوقيع في صفحة الإصدار.
 https://github.com/MIMOMODE/korvi/releases/tag/v1.3
 https://github.com/MIMOMODE/korvi/releases/download/v1.3/Korvi-Manager-v1.3-setup.exe
@@ -269,6 +277,13 @@ chrome://extensions/ أو opera://extensions/ أو brave://extensions/ في شر
 أو أضف حتى 40 رابطًا في الطابور، رابطًا في كل سطر. اترك المتصفح مفتوحًا
 لتجديد الروابط المدعومة. قد تتطلب بعض الصفحات تسجيل الدخول أو مراجعة
 روابط وسيطة. احذر الإعلانات وبرامج التثبيت المجهولة.
+
+إذا عرضت صفحة FitGirl حزمًا منفصلة، أبقِ «اللعبة» محددة. ألغِ تحديد
+«اللغات» و«خيارات»، ثم افتح «اللغات» وحدد الحزم التي تريدها. راجع
+المحتوى الإضافي إن وُجد. اختر «الروابط فقط» لفحص الروابط دون بدء التنزيل
+أو «بدء في Korvi Manager» لإرسال الدفعة عند اكتمال الروابط. قد يطلب
+FileKeeper الانتظار لكل ملف على حدة. تستخدم الصفحات في الطابور إعداداتك المحفوظة.
+
 يظهر كل تنزيل متعدد الملفات في صف واحد. اضغط على السهم لرؤية الملفات.
 اسحب من مساحة فارغة لتحديد عدة صفوف، واضغط باستمرار على Ctrl لإضافتها
 إلى التحديد. إذا ظهرت رسالة «إرسال غير مؤكد»، تحقّق من طابور التنزيل

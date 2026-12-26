@@ -4,7 +4,7 @@
 
 **Si tu télécharges uniquement depuis FitGirl, DODI ou Online-Fix, tu n’as rien à activer.** Le bouton sur la fiche, la sélection des fichiers et langues, la file par jeu et le choix de JDownloader restent disponibles. Les boutons MP4 et MP3 utilisent Korvi Manager et demandent ton autorisation avant de s’afficher sur les sites.
 
-**Tu as déjà la version 1.3 ?** Si ton installation précède l’arrivée des [boutons MP4 et MP3](#télécharger-depuis-un-lecteur), télécharge à nouveau l’EXE de la version 1.3, exécute-le et recharge Korvi dans le navigateur. Le numéro de version reste le même, donc Korvi peut indiquer que tu es déjà à jour.
+**Tu as déjà la version 1.3 ?** Pour obtenir le [sélecteur de fichiers](#choisir-les-fichiers-fitgirl), le correctif FileKeeper et les [boutons MP4 et MP3](#télécharger-depuis-un-lecteur), télécharge à nouveau l’EXE. Mets les transferts en pause, quitte Manager depuis la zone de notification, lance l’installateur et recharge l’extension. La recherche de mises à jour ignore les versions qui portent le même numéro.
 
 ## Installer ou mettre à jour sur Windows x64
 
@@ -25,6 +25,27 @@ Dans **Démarrer → Korvi**, **Korvi Manager** ouvre la file. **Korvi Setup** s
 | Charger le dossier dans Chrome | Retrouver le fichier dans Zen |
 | --- | --- |
 | ![Chemin du dossier à sélectionner dans Chrome](setup-chrome.png) | ![Chemin du fichier manifest.json pour Zen](setup-zen.png) |
+
+## Choisir les fichiers FitGirl
+
+Ouvre la fiche avec **Télécharger avec Korvi** ou colle son adresse dans **Extraction**. Si la fiche propose des packs séparés, la fenêtre de Korvi attend ton choix avant de contacter les hébergeurs. Les préférences s’appliquent à la sélection de départ. Les jeux ajoutés à la file utilisent tes réglages habituels.
+
+- **Jeu** regroupe les fichiers de base. Une langue déjà intégrée au jeu reste incluse.
+- **Langues** permet de choisir des packs entiers. Un fichier partagé par deux langues reste indivisible.
+- **DLC** regroupe les extensions identifiées par leur nom. **Non proposé** signifie qu’aucun pack distinct n’a été identifié.
+- **Options** regroupe notamment le multijoueur et les bonus.
+
+Clique sur la flèche pour voir les packs. La case d’une catégorie coche ou décoche tout son contenu. Sur la fiche illustrée, le jeu seul compte 145 fichiers. Le français en ajoute 4 et le multijoueur 52. Korvi exclut l’exécutable isolé avant l’envoi du lot.
+
+Pour prendre uniquement le jeu et le français, laisse **Jeu** coché. Décoche **Langues**, **Options** et les éventuels **DLC**. Déplie **Langues**, puis coche **Français**. Les quatre parties sont sélectionnées ensemble.
+
+| Choisis le français | Vérifie les 149 fichiers sélectionnés |
+| --- | --- |
+| ![Le pack Français et ses quatre parties cochées](fitgirl-languages-fr.png) | ![145 fichiers de base, quatre fichiers de langue et aucune option](fitgirl-selection-fr.png) |
+
+**Liens seuls** recherche les liens de la sélection sans démarrer le transfert. **Démarrer dans Korvi Manager** les recherche puis envoie le lot complet. Le compteur indique le nombre de fichiers. La taille en gigaoctets dépend du contenu des packs.
+
+Garde le navigateur ouvert pendant les comptes à rebours de FileKeeper. Sur un gros lot, la recherche peut durer plusieurs minutes avant que Manager affiche la première ligne. En 4G, cette vérification consomme aussi des données. L’option torrent peut inclure les packs décochés.
 
 ## Garder tes réglages de jeu
 

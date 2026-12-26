@@ -38,8 +38,8 @@ export function classify(name) {
     .replace(/(?:[._ -]part[._ -]?\d+)?\.(?:rar|zip|7z|bin|exe|\d{3})$/i,"")
     .replace(/[^a-z0-9]+/g," ").trim();
   // In standard volume names the text before the site marker is a title.
-  const tag=clean.includes("fitgirl repacks site") && !/^fg (selective|optional) /.test(clean)
-    ? clean.split("fitgirl repacks site").at(-1).trim() : clean;
+  const tag=clean.includes("fitgirl repacks site") && !/^fg (selective|optional|dlcs?) /.test(clean)
+    ? clean.split("fitgirl repacks site").at(-1).trim() : clean.replace(/ fitgirl repacks site.*$/,"");
   const optional=/(?:^| )optional(?: |$)/.test(tag) ||
     /^(?:fg )?(?:bonus|soundtracks?)(?: |$)/.test(tag);
   const match=tag.match(/(?:^| )(?:selective|languages?|lang|voice ?packs?|voices?|audio)(?: |$)(.*)/);
@@ -47,7 +47,11 @@ export function classify(name) {
   const tokens=new Set(suffix.split(" "));
   const codes=packCodes.filter(code=>aliases[code].some(alias=>tokens.has(alias) ||
     (alias.includes(" ") && suffix.includes(alias))));
-  return {optional,codes,pack:!!match || codes.length>0};
+  const dlc=/^(?:fg )?(?:(?:optional|selective) )?(?:dlcs?|expansions?|add ons?)(?: |$)/.test(tag) ||
+    /^(?:fg )?(?:optional|selective) .+ dlcs?(?: |$)/.test(tag);
+  const extra=/^(?:fg )?(?:(?:optional|selective) )?(?:multi ?player|bonus|extras?|soundtracks?|ost|artbook|non campaign|hd textures?|4k|videos?|credits)(?: |$)/.test(tag);
+  const pack=!dlc && !extra && (codes.length>0 || !!match && !optional);
+  return {optional:optional || extra, codes:pack?codes:[], pack,dlc};
 }
 
 // Unknown selective packs stay selected. If an expected language is
@@ -56,12 +60,12 @@ export function applyPreferences(items,profile,overrides={}) {
   const want=profile.packs;
   const offered=new Set();
   for(const item of items) {
-    const {optional,pack,codes}=classify(item.name);
-    item.type=optional ? "Option" : pack ? "Langue" : "Jeu";
+    const {optional,pack,codes,dlc}=classify(item.name);
+    item.type=dlc ? "DLC" : pack ? "Langue" : optional ? "Option" : "Jeu";
     const languageOK=!want.length || !codes.length || codes.some(code=>want.includes(code));
     if (pack && !optional) for(const code of codes) offered.add(code);
-    item.preferred=(!optional || profile.extras) && languageOK;
-    item.checked=Object.hasOwn(overrides,item.name) ? !!overrides[item.name] : item.preferred;
+    item.preferred=(!optional || profile.extras || pack && want.length>0) && languageOK;
+    item.checked=savedChoice(overrides,item.name) ?? item.preferred;
   }
   return offered.size>0 && want.some(code=>!offered.has(code));
 }
@@ -78,7 +82,30 @@ export function automaticReady(job) {
   if(torrent && (selection.length!==1 || job.review || !autoTorrents(job.settings)))return false;
   return (torrent || job.settings.auto) && !job.submitted && !job.restored && !job.problem &&
     job.items.every(item=>item.checked===item.preferred) &&
-    completeBatch(selection,job.listFailure || job.mirrorProblem || job.warnings?.length || job.noLanguage || gaps(selection).length>0);
+    completeBatch(selection,job.listFailure && !job.onlyMirrorFailure || job.mirrorProblem ||
+      job.warnings?.some(w=>!(job.onlyMirrorFailure && w.key==="sourceListFailure") && w.key!=="gaps") ||
+      job.noLanguage || gaps(selection).length>0);
+}
+
+// A category may contain more than 250 volumes. For large edits keep
+// exact part strings (including zero padding) in one entry per family.
+// NUL cannot appear in an accepted filename. No URLs enter this map.
+const volumePattern=/^(.*[._ -]part[._ -]?)(\d{1,5})(\.(?:rar|zip|7z))$/i;
+function historyChoices(edits){
+  const entries=Object.create(null);
+  for(const {name,checked} of edits){
+    const part=edits.length>250 && name.match(volumePattern);
+    if(!part)entries[name]=checked;
+    else (entries[part[1]+"\0"+part[3]]??=Object.create(null))[part[2]]=checked;
+  }
+  return entries;
+}
+function savedChoice(overrides,name){
+  if(Object.hasOwn(overrides,name))return !!overrides[name];
+  const part=name.match(volumePattern);
+  if(!part)return;
+  const group=overrides[part[1]+"\0"+part[3]];
+  if(group && Object.hasOwn(group,part[2]))return !!group[part[2]];
 }
 
 export const HISTORY_LIMIT=20;
@@ -91,12 +118,13 @@ export function record(job) {
   if(source.hostname==="paste.fitgirl-repacks.site") source.hash="";
   if(source.hostname==="fuckingfast.co") source.search="";
   const edits=job.items.filter(i=>i.checked!==i.preferred);
-  const overrides=job.items.length ? Object.fromEntries(edits.slice(0,250).map(i=>[i.name,i.checked])) : job.overrides;
+  const choices=job.items.length ? historyChoices(edits) : job.overrides;
+  const overrides=Object.fromEntries(Object.entries(choices || {}).slice(0,250));
   return {id:job.id,url:source.href,title:job.title.slice(0,260),time:job.time,
     meta:job.meta,phase:job.phase,submitted:!!job.submitted,native:!!job.nativeBatch,total:job.attachmentName?1:selection.length,
     ready:job.attachmentName?1:selection.filter(directReady).length,
     packs:job.settings.packs,extras:job.settings.extras,
-    overrides,review:!!job.review || edits.length>250};
+    overrides,review:!!job.review || Object.keys(choices || {}).length>250};
 }
 
 export function rememberJob(previous,job) {

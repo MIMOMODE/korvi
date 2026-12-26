@@ -90,10 +90,15 @@
           <button type="button" id="fitGirlTorrent" class="mini" data-i18n="fitGirlTorrent" hidden></button>
           <button type="button" id="refresh" class="mini" data-title="newLinks" data-aria-label="newLinks"><svg aria-hidden="true"><use href="#reload"/></svg><span data-i18n="newLinks"></span></button>
         </div></div>
+        <section id="packChoices" hidden aria-labelledby="phase">
+          <div id="packGroups"></div>
+          <p id="packExcluded"></p>
+          <button type="button" id="fileDisclosure" aria-controls="fileTools rows" aria-expanded="false"></button>
+        </section>
         <div id="fileTools">
           <input type="checkbox" id="all" data-aria-label="toggleAll" data-title="toggleAll">
           <div class="field"><svg aria-hidden="true"><use href="#search"/></svg><input id="searchFile" type="search" data-placeholder="search" data-aria-label="search"></div>
-          <select id="kind" data-aria-label="filter"><option value="" data-i18n="allFiles"></option><option value="Jeu" data-i18n="game"></option><option value="Langue" data-i18n="languages"></option><option value="Option" data-i18n="options"></option><option value="ready" data-i18n="readyFiles"></option><option value="todo" data-i18n="todo"></option></select>
+          <select id="kind" data-aria-label="filter"><option value="" data-i18n="allFiles"></option><option value="Jeu" data-i18n="game"></option><option value="Langue" data-i18n="languages"></option><option value="DLC" data-i18n="dlc"></option><option value="Option" data-i18n="options"></option><option value="ready" data-i18n="readyFiles"></option><option value="todo" data-i18n="todo"></option></select>
         </div>
         <div id="rows"></div>
         <p id="empty" data-i18n="empty"></p>
@@ -111,7 +116,7 @@
           <select id="mode" data-aria-label="export"><option value="direct" data-i18n="direct"></option><option value="readyOnly" data-i18n="readyOnly"></option><option value="filekeeper" data-i18n="fkMixed"></option><option value="datanodes" data-i18n="dnMixed"></option><option value="page" data-i18n="pages"></option></select>
         </div>
         <p id="modeHint"></p>
-        <div class="buttons"><button type="button" id="save" class="icon" data-title="save" data-aria-label="save"><svg aria-hidden="true"><use href="#get"/></svg></button><button type="button" id="copyAll" class="icon" data-title="copy" data-aria-label="copy"><svg aria-hidden="true"><use href="#copy"/></svg></button><button type="button" id="send" class="primary" data-title="send" data-aria-label="send"><svg aria-hidden="true"><use href="#send-icon"/></svg><span data-i18n="send"></span></button></div>
+        <div class="buttons"><button type="button" id="prepareLinks" data-i18n="prepareLinks" hidden></button><button type="button" id="save" class="icon" data-title="save" data-aria-label="save"><svg aria-hidden="true"><use href="#get"/></svg></button><button type="button" id="copyAll" class="icon" data-title="copy" data-aria-label="copy"><svg aria-hidden="true"><use href="#copy"/></svg></button><button type="button" id="send" class="primary" data-title="send" data-aria-label="send"><svg aria-hidden="true"><use href="#send-icon"/></svg><span data-i18n="send"></span></button></div>
       </footer>
     </section>
     <section id="queue" hidden>

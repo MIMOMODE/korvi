@@ -4,7 +4,7 @@
 
 **[Download the Windows installer · x64](https://github.com/MIMOMODE/korvi/releases/download/v1.3/Korvi-Manager-v1.3-setup.exe)** · [Release notes and verification](https://github.com/MIMOMODE/korvi/releases/tag/v1.3) · [User guide](docs/GUIDE.md) · [Français](docs/GESTIONNAIRE-FR.md) · [العربية](docs/README.txt)
 
-**Already using 1.3?** To get the player buttons and automatic media setup, [download and run the installer again](#install-korvi-on-windows), then reload the extension. The version number stays the same, so the updater may say you’re up to date.
+**Already using 1.3?** [Download the updated installer](#install-korvi-on-windows) for the FitGirl file picker, FileKeeper fix and on-page media buttons. Pause your transfers, exit Manager from the tray, run setup and reload the extension. The updater skips builds with the same version number.
 
 ![Korvi Manager showing a collapsed batch alongside a single download](docs/manager.png)
 
@@ -12,7 +12,8 @@
 
 | To… | Start here |
 | --- | --- |
-| Send a FitGirl, DODI or Online-Fix page | [Extract and choose files](#send-a-page-to-the-manager). The existing workflow stays active. |
+| Choose a game, language, DLC or optional pack | [Select files before checking links](#choose-fitgirl-files). |
+| Send a FitGirl, DODI or Online-Fix page | [Send a page to the manager](#send-a-page-to-the-manager). |
 | Import up to 3,000 HTTPS links | [Paste a list or open a TXT file](#import-a-list-of-links) in Manager with **Ctrl+I**. |
 | Choose which downloads go to Manager | [Enable browser tools](#choose-what-the-browser-sends) for the sites you select. |
 | Download video or audio from a website | [Enable player buttons](#download-from-a-player) for one site or all HTTPS sites. |
@@ -123,6 +124,22 @@ In the desktop app, click **Add download**. Enter the following values and confi
 
 Look for **Complete**. Click the folder icon on the row to find `Getting started\sample.pdf`. The tested file was **13,264 bytes**. If the source changes, confirm its new digest with the publisher before trusting it.
 
+## Choose FitGirl files
+
+Click **Download with Korvi** on a FitGirl page or paste the address into **Extract**. If the page lists separate packs, Korvi shows **Choose files** before it checks the hosts.
+
+1. Keep **Game** checked. Clear **Languages** and **Options**. Clear **DLC** too if it’s available and you only want the base game.
+2. Expand **Languages** and check **French**. Korvi selects all four parts of that pack in this example. With the 145 base files, the total is **149 of 241**.
+3. Choose **Links only** to check the selection without starting a transfer, or **Start in Korvi Manager** to send one batch when every selected link is ready.
+
+| Select one language | Check the total before starting |
+| --- | --- |
+| ![The French pack has four selected parts](docs/fitgirl-languages-en.png) | ![145 game files, four language files and no optional files](docs/fitgirl-selection-en.png) |
+
+[Français](docs/GESTIONNAIRE-FR.md#choisir-les-fichiers-fitgirl) · [العربية](docs/fitgirl-languages-ar.png)
+
+**On a metered connection**, check the selection first. Even **Links only** uses data to contact the hosts. The counter shows how many files you selected. Their sizes can vary. A torrent can include packs you left unchecked.
+
 ## Send a page to the manager
 
 | 1. Paste a page and choose **Extract links** | 2. Check the selected parts and choose **Start in Korvi Manager** |
@@ -131,7 +148,7 @@ Look for **Complete**. Click the folder icon on the row to find `Getting started
 
 1. Open **Settings → Downloads → Game languages** and choose the packs you want. An empty selection includes every language. Turn off **Include optional files** to skip recognized extras. These choices apply to your next extraction.
 2. On a supported FitGirl, DODI or Online-Fix article, click **Download with Korvi**. You can also paste the page into **Extract**, or use a complete FitGirl list or single FuckingFast part.
-3. For a multipart download, keep **Direct links** selected. In the example, **4 of 4 direct links** means all four discovered parts are ready. If a part is missing, filter by **Missing links** and use **Retry**. The extension can check matching FileKeeper and DataNodes mirrors. **Refresh links** renews expired links when available.
+3. If **Choose files** appears, [check your packs](#choose-fitgirl-files) first. For a multipart download, keep **Direct links** selected. In the example above, **4 of 4 direct links** means all four discovered parts are ready. If a part is missing, filter by **Missing links** and use **Retry**. The extension can check matching FileKeeper and DataNodes mirrors. **Refresh links** renews expired links when available.
 4. Click **Start in Korvi Manager** or **Start in JDownloader**. To send complete file batches automatically, enable **Auto-start selected files**. Torrent automation is a separate switch. A missing volume, ambiguous match or host challenge can still stop the job.
 
 Korvi checks that Manager received the batch. If you see **Send unconfirmed**, check the desktop queue before trying again. A queued batch may still be waiting for a slot, a scheduled start or torrent metadata.
@@ -173,6 +190,7 @@ The screenshots use fictional examples. Compare the [local transfer and media me
 | The MP4 and MP3 buttons are missing | [Allow the site](#download-from-a-player), reload the tab and start playback. On an embedded player, check access to the host of the player itself. |
 | The popup cannot find the running manager | Run the installer once for the same Windows account. Starting a development EXE alone leaves the browser integration unregistered. Reload the extension and try **Open Korvi Manager**. |
 | A host asks for verification | Complete the check on the host if you trust it, then choose **Retry**. A deleted file needs a matching mirror. |
+| The file counter is moving but Manager is empty | Keep the browser open. FileKeeper can require a countdown per file. Direct mode sends the batch once all selected links are ready. |
 | JDownloader accepted a package but shows no progress | Check **LinkGrabber** and **Downloads**. Local acceptance only confirms receipt. Connect MyJDownloader to track actual transfers. |
 | A completed archive has no extracted folder | Check **Attention**, free space, the extraction settings and Gaming mode. If a file is missing, check **Windows Security → Protection history**. |
 | The updater shows no new version | Use the [1.3 installer](https://github.com/MIMOMODE/korvi/releases/tag/v1.3) for this upgrade. It updates both components. Exit Manager from the tray first, then reload the extension. |

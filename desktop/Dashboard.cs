@@ -249,6 +249,15 @@ sealed partial class TransferList:ListBox
             if(hover && slot==j)g.Box(x,17,32,32,8,Hex(0x38394f));
             g.IconAt(glyph,x+7,24,18,j==0 && action!="details"?color:Soft);
         }
+        // Blend the selection with the fresh row, never with a prior overlay.
+        if(origin!=null){
+            var box=SelectionBox();
+            if(!box.IsEmpty){
+                g.ResetTransform();
+                box.Offset(-e.Bounds.X,-e.Bounds.Y);
+                DrawSelectionBox(g,box);
+            }
+        }
         buffer.Render(e.Graphics);
     }
 }

@@ -4,7 +4,7 @@ import {readFile} from "node:fs/promises";
 import {applyPreferences,automaticReady,chosen,interrupt,preferences,record,rememberJob} from "../src/core/preferences.js";
 import {sourceURL,parseGame} from "../src/core/links.js";
 import {newJob,run} from "../src/core/runner.js";
-import {readFileKeeperPage} from "../src/core/filekeeper.js";
+import {fileKeeperEndpoint,readFileKeeperPage,resolveFileKeeper} from "../src/core/filekeeper.js";
 import {inspectDataNodes} from "../src/core/datanodes.js";
 import {t} from "../src/core/i18n.js";
 
@@ -118,7 +118,56 @@ test("worker parser ignores comments and scripts, checks mirror identity and ver
   const form='<h1>'+name+'</h1><div id="download-countdown" data-code="code" data-countdown="2" data-has-captcha="false" data-has-password="false"></div>';
   const page="https://filekeeper.net/code/"+name;
   assert.equal(readFileKeeperPage(form,item,page).seconds,2);
+  assert.equal(readFileKeeperPage(form,item,page).body.has("dl_token"),false);
   assert.throws(()=>readFileKeeperPage(form.replace("false","true"),item,page),{code:"fkManual"});
+});
+
+test("FileKeeper only posts back to the fixed endpoint or its opaque file key",()=>{
+  const root="https://filekeeper.net/download";
+  for(const suffix of ["","?f=abc_DEF-123","?f=opaqueKey=="]) assert.ok(fileKeeperEndpoint(root+suffix));
+  for(const suffix of ["?f=","?f=a&f=b","?f=a&next=evil","?next=foo","?f=a#frag","?f=a/b","?f="+"a".repeat(129)])
+    assert.equal(fileKeeperEndpoint(root+suffix),false);
+  for(const origin of ["http://filekeeper.net","https://filekeeper.net.example.org","https://user@filekeeper.net"])
+    assert.equal(fileKeeperEndpoint(origin+"/download?f=valid"),false);
+});
+
+test("the FileKeeper free form returns its token only to the exact file page",async context=>{
+  const item={name:part(1),mirrors:{filekeeper:"https://filekeeper.net/code/"+part(1)}};
+  const action="https://filekeeper.net/download?f=opaque_123";
+  const html='<h1>'+item.name+'</h1><div id="download-countdown" data-code="code" data-countdown="1" data-dl-token="key+abc=" data-has-captcha="false" data-has-password="false"></div>';
+  const signed="https://edge01.fetchio.cc/f/example?sig=test";
+  const origin="chrome-extension://extension";
+  const restore=[];
+  function temporary(obj,key,value){
+    const old=Object.getOwnPropertyDescriptor(obj,key);
+    Object.defineProperty(obj,key,{configurable:true,value});
+    restore.push(()=>old?Object.defineProperty(obj,key,old):delete obj[key]);
+  }
+  context.after(()=>restore.reverse().forEach(fn=>fn()));
+  let receive,posts=0;
+  temporary(navigator,"locks",{request:(_name,_options,work)=>work()});
+  temporary(globalThis,"location",{origin});
+  temporary(globalThis,"chrome",{webRequest:{onHeadersReceived:{
+    addListener:listener=>{receive=listener;},removeListener:()=>{receive=null;}
+  }}});
+  context.mock.method(globalThis,"fetch",async(url,options)=>{
+    if(url===item.mirrors.filekeeper){
+      const response=new Response(html,{headers:{"Content-Type":"text/html"}});
+      Object.defineProperty(response,"url",{value:action});
+      return response;
+    }
+    assert.equal(url,action);
+    assert.equal(options.method,"POST");
+    assert.equal(options.redirect,"manual");
+    assert.equal(options.body.get("dl_token"),"key+abc=");
+    posts++;
+    receive({initiator:origin,tabId:-1,url,method:"POST",statusCode:302,responseHeaders:[{name:"Location",value:signed}]});
+    return {type:"opaqueredirect"};
+  });
+  assert.equal(await resolveFileKeeper(item,new AbortController().signal),signed);
+  assert.equal(posts,1);
+  assert.equal(receive,null);
+  assert.equal(JSON.stringify(item).includes("key+abc"),false);
 });
 
 test("resume resolves only outstanding checked files and saves before posting once",async context=>{

@@ -4,7 +4,7 @@
 
 The [Windows x64 installer](https://github.com/MIMOMODE/korvi/releases/download/v1.3/Korvi-Manager-v1.3-setup.exe) includes Korvi Manager and the browser extension. [Install both](#install-the-windows-suite) to send downloads from your browser. If you use FitGirl, DODI or Online-Fix, keep your usual game settings and choice of [JDownloader](#jdownloader-and-recovery) or Korvi Manager. The optional browser tools use Korvi Manager directly.
 
-**Already using 1.3?** If you installed Korvi before it included [MP4 and MP3 buttons](#download-from-a-player), [run the 1.3 installer again and reload Korvi](#updates). The version number stays the same, so the update checker may say you’re up to date.
+**Already using 1.3?** [Download the updated 1.3 installer and reload Korvi](#updates) to get the [file picker](#choose-files-and-extract), FileKeeper fix and [MP4 and MP3 buttons](#download-from-a-player). The update checker skips releases with the same version number.
 
 | I want to… | Go to |
 | --- | --- |
@@ -328,6 +328,18 @@ Exit from the tray before installing a newer manager. To unregister the integrat
 
 ## Choose files and extract
 
+When you open a FitGirl page with separate packs, Korvi waits for your selection before checking file hosts. Select a category to toggle all its files. Expand **Languages**, **DLC** or **Options** to choose individual packs. **Game** includes the base files and any content built into them. **Not listed** means no separate pack was identified by filename.
+
+To get the base game and French in this example, keep **Game** checked and clear **Languages** and **Options**. Expand **Languages** and check **French**. The 145 game files and four language files add up to **149 of 241**. Leaving **Options** clear skips 52 multiplayer volumes and one bonus file. Korvi lists the standalone executable separately and leaves it out of the batch.
+
+| Select the French pack | Check the selected categories |
+| --- | --- |
+| ![French selected with all four parts](fitgirl-languages-en.png) | ![149 of 241 files selected](fitgirl-selection-en.png) |
+
+**Links only** checks the selected files without sending them. **Start in Korvi Manager** checks the chosen links and sends one complete batch. Queued articles use your saved preferences.
+
+**Waiting for the batch to appear?** Keep the browser open while the file count changes. FileKeeper may require a separate countdown for each file. At five seconds per file, 149 files take over 12 minutes even before network delays. In Manager, check the received byte count to confirm that data has started arriving.
+
 - In **Settings → Game languages**, choose one or more packs or use the browser language. An empty selection includes all languages. **Include optional files** is on by default. Settings apply to new extractions. Interface language is independent from game language.
 - Click **Download with Korvi** near the download mirrors on a supported game page. Alternatively, open the toolbar popup to use the detected page, paste a game URL or enter a full FitGirl list or single FuckingFast part.
 - Recognized language and optional files follow the saved preferences. Unknown files remain selected. An explicitly requested single part is always included. File selection relies on filenames and cannot split a language embedded in a larger archive.
@@ -395,7 +407,7 @@ Download **Korvi-Manager-v1.3-setup.exe** from the [1.3 release page](https://gi
 
 When you send a file to Manager, the browser can temporarily store its URL for this session. Korvi keeps a download ID, timestamp, request ID and transfer stage to recover interrupted handoffs. Manager receives the selected URL, file name, request ID and any known size or media type. URLs can contain private tokens. Korvi excludes browser cookies, authorization headers and local download paths from this message.
 
-The current job, paste keys and resolved links use browser session storage. Remove queue entries separately if you want to remove saved queue metadata. History keeps up to 20 distinct sources on this device with titles, timestamps, counts, status, pack choices and up to 250 manual filename changes per job. It omits paste keys, manual mirror URLs and signed links. Remove individual entries or clear all under **History**. Turning off history prompts to clear existing entries. Clearing history leaves the current session visible until you select **New extraction**.
+The current job, paste keys and resolved links use browser session storage. Remove queue entries separately if you want to remove saved queue metadata. History keeps up to 20 distinct sources on this device with titles, timestamps, counts, status, pack choices and up to 250 individual filename or multipart group overrides per job. It omits paste keys, manual mirror URLs and signed links. Remove individual entries or clear all under **History**. Turning off history prompts to clear existing entries. Clearing history leaves the current session visible until you select **New extraction**.
 
 Use the extension only for files you are authorized to download. This project is independent of the hosting services and JDownloader.
 

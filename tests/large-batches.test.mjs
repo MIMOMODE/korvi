@@ -1,7 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {newJob,run} from "../src/core/runner.js";
-import {preferences} from "../src/core/preferences.js";
+import {packGroups,prepareFitGirl} from "../src/core/fitgirl.js";
+import {applyPreferences,automaticReady,record,preferences} from "../src/core/preferences.js";
 import {createNative,makeBatch,managerIssueKey} from "../src/core/native.js";
 import {resolveBatch} from "../src/core/host.js";
 import {extract} from "../src/core/links.js";
@@ -180,4 +181,141 @@ test("Known Manager failure codes have three translations and show the failure c
   assert.equal(transferProblem({issueCode:"Unknown",issue:"Local metadata missing"}),"Local metadata missing");
   assert.doesNotMatch(transferProblem({state:"Failed",issue:"https://example.invalid/token"}),/token/);
   assert.equal(transferProblem({state:"Downloading"}),"");
+});
+
+// The same multipart shape as the 2019 article without any live links.
+function modernWarfareFiles(){
+  const parts=(prefix,count,pad)=>Array.from({length:count},(_,i)=>
+    prefix+".part"+String(i+1).padStart(pad,"0")+".rar");
+  return [
+    ...parts("Call_of_Duty_MW_2019_--_fitgirl-repacks.site_--_",145,3),
+    "fg-optional-chinese-and-arabic.bin",
+    ...["brazilian","french","german","italian","japanese","korean","mexican","polish","russian","spanish"]
+      .flatMap(lang=>parts("fg-optional-"+lang,["korean","russian"].includes(lang)?5:4,1)),
+    "setup-non-campaign-files-only.exe", ...parts("fg-optional-multiplayer-files",52,2),
+    "fg-optional-bonus-content.bin"
+  ];
+}
+
+function gameArticle(files,extra=""){
+  return '<article><h1>Demo</h1><div class="entry-content">'+extra+
+    files.map((name,i)=>'<a href="https://fuckingfast.co/volume'+i+'#'+name+'">part</a>').join("")+
+    '</div></article>';
+}
+
+for(const all of [true,false]){
+  test("Mixed FitGirl page prepares "+(all?"241 supported files":"only game and French")+
+    " with no host requests until Start",async t=>{
+    accelerate(t);
+    const {native,adds}=bridge(t),current=job(),files=modernWarfareFiles();
+    const control={signal:new AbortController().signal,native},visits=[];
+    const html=gameArticle(files);
+    t.mock.method(globalThis,"fetch",async input=>{
+      if(String(input)===current.url)return Object.defineProperty(new Response(html),"url",{value:current.url});
+      const n=Number(new URL(input).pathname.slice("/volume".length));
+      visits.push(files[n]);
+      return new Response(null,{headers:{"HX-Redirect":url(n)}});
+    });
+    await run(current,{type:"start",pickPacks:true},control,noop,noop);
+    assert.equal(current.phase,"choosing");
+    assert.equal(visits.length,0);
+    assert.equal(adds.length,0);
+    assert.deepEqual(current.excluded,["setup-non-campaign-files-only.exe"]);
+    assert.equal(current.items.length,241);
+    const groups=packGroups(current.items);
+    assert.deepEqual(groups.map(g=>[g.type,g.indices.length,g.packs.size]),
+      [["Jeu",145,0],["Langue",43,11],["DLC",0,0],["Option",53,2]]);
+    const french=[...groups[1].packs.values()].find(p=>p.name.includes("french"));
+    assert.equal(french.indices.length,4);
+    if(!all)current.items.forEach((item,i)=>item.checked=item.type==="Jeu" || french.indices.includes(i));
+    const expected=current.items.filter(i=>i.checked).map(i=>i.name);
+    assert.equal(expected.length,all?241:149);
+    await run(current,{type:"send",mode:"direct"},control,noop,noop);
+    assert.deepEqual(visits,expected);
+    assert.equal(current.phase,"sent");
+    assert.equal(adds.length,1);
+    assert.deepEqual(adds[0].files.map(f=>f.name),expected);
+  });
+}
+
+test("Three identical inline lists avoid paste requests, but incomplete lists still request supplements",async t=>{
+  const files=["Demo.part01.rar","Demo.part02.rar"];
+  const pastes=["FuckingFast","FileKeeper","DataNodes"].map((key,i)=>
+    '<a href="https://paste.fitgirl-repacks.site/?0123456789abcde'+i+'#'+"A".repeat(40)+'">'+key+'</a>').join("");
+  const mirrors=files.flatMap((name,i)=>["filekeeper.net","datanodes.to"].map(host=>
+    '<a href="https://'+host+'/name'+i+'/'+name+'">volume</a>'));
+  const fetch=t.mock.method(globalThis,"fetch",async()=>new Response(null,{status:503}));
+  const read=()=>extract(new URL(job().url),new AbortController().signal,noop,gameArticle(files,pastes+mirrors.join("")));
+  const result=await read();
+  assert.equal(fetch.mock.callCount(),0);
+  assert.equal(result.listFailure,false);
+  assert.equal(result.items.length,2);
+  assert.ok(result.items.every(i=>i.mirrors.filekeeper && i.mirrors.datanodes));
+  mirrors.pop();
+  assert.equal((await read()).listFailure,true);
+  assert.ok(fetch.mock.callCount()>0);
+});
+
+test("FitGirl classifies named DLC, optional languages, shared packs and multiplayer independently",()=>{
+  const items=["Game_DLC_--_fitgirl-repacks.site_--_.part001.rar","fg-optional-dlc-expansion.bin",
+    "fg-dlc-one.part1.rar","fg-dlc-one.part2.rar","fg-selective-multiplayer.bin",
+    "fg-optional-chinese-and-arabic.bin","fg-optional-french.part1.rar","fg-optional-bonus-content.bin"].map(name=>({name}));
+  applyPreferences(items,preferences({extras:false,packs:["ar"]}));
+  assert.deepEqual(items.map(i=>i.type),["Jeu","DLC","DLC","DLC","Option","Langue","Langue","Option"]);
+  assert.ok(items[5].checked && !items[6].checked && !items[4].checked);
+  assert.equal(packGroups(items)[2].packs.size,2);
+  const other={...job(),url:"https://dodi-repacks.site/demo/",items};
+  prepareFitGirl(other);
+  assert.equal(other.packPicker,undefined);
+});
+
+test("A failed supplementary mirror cannot block a fully resolved primary selection",async t=>{
+  const extra='<a href="https://paste.fitgirl-repacks.site/?0123456789abcdef#'+"A".repeat(40)+'">FileKeeper</a>';
+  t.mock.method(globalThis,"fetch",async()=>new Response(null,{status:503}));
+  const current=job();
+  const read=key=>extract(new URL(current.url),new AbortController().signal,noop,gameArticle([part(1)],extra.replace("FileKeeper",key)));
+  for(const key of ["FileKeeper","FuckingFast"]){
+    const result=await read(key);
+    const candidate={...current,...result,items:[{...ready(1),preferred:true}]};
+    assert.equal(automaticReady(candidate),key==="FileKeeper");
+    candidate.items[0].direct=null;
+    assert.equal(automaticReady(candidate),false);
+  }
+});
+
+test("Restoring 300 unchecked volumes preserves exact part numbers and leaves new names alone",()=>{
+  const current=job();
+  current.items=Array.from({length:300},(_,i)=>item(i+1));
+  applyPreferences(current.items,current.settings);
+  for(const file of current.items)file.checked=false;
+  const entry=JSON.parse(JSON.stringify(record(current)));
+  assert.equal(entry.review,false);
+  assert.equal(Object.keys(entry.overrides).length,1);
+  assert.doesNotMatch(JSON.stringify(entry.overrides),/https:|fuckingfast/);
+  const next=[...current.items.reverse(),item(301),{name:"Other.part001.rar"}];
+  applyPreferences(next,current.settings,entry.overrides);
+  assert.deepEqual(next.filter(i=>i.checked).map(i=>i.name),[part(301),"Other.part001.rar"]);
+});
+
+test("Selecting Links only or hitting a challenge never posts an incomplete mixed-page job",async t=>{
+  accelerate(t);
+  const {native,adds}=bridge(t),current=job(),control={signal:new AbortController().signal,native};
+  current.settings.mirrors=false;
+  const html=gameArticle([part(1),part(2),"fg-optional-french.bin"]);
+  let blocked=true;
+  t.mock.method(globalThis,"fetch",async input=>{
+    if(String(input)===current.url)return Object.defineProperty(new Response(html),"url",{value:current.url});
+    const n=Number(new URL(input).pathname.slice("/volume".length));
+    return blocked && n===1?new Response(null,{status:403}):new Response(null,{headers:{"HX-Redirect":url(n)}});
+  });
+  await run(current,{type:"start",pickPacks:true},control,noop,noop);
+  await run(current,{type:"send",mode:"direct"},control,noop,noop);
+  assert.equal(current.phase,"partialJob");
+  assert.equal(adds.length,0);
+  blocked=false;
+  await run(current,{type:"retry"},control,noop,noop);
+  assert.equal(current.phase,"complete");
+  assert.equal(adds.length,0);
+  await run(current,{type:"send",mode:"direct"},control,noop,noop);
+  assert.equal(adds.length,1);
 });

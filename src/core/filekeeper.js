@@ -6,6 +6,12 @@ import {readLimited} from "./privatebin.js";
 
 const endpoint = "https://filekeeper.net/download";
 
+// The free form posts back to its own page. Some sessions use an opaque
+// per-file key. Never send the form to an arbitrary redirect target.
+export function fileKeeperEndpoint(url) {
+  return url === endpoint || /^https:\/\/filekeeper\.net\/download\?f=[A-Za-z0-9_=-]{1,128}$/.test(url);
+}
+
 export function signedFileKeeperURL(value) {
   if (typeof value !== "string" || value.length > 8192 || /[\s\\]/.test(value)) return null;
   try {
@@ -55,11 +61,12 @@ export function readFileKeeperPage(html,item,page) {
     op:"download2",id:info.code,rand:info.rand || "",referer:info.referer || "",
     method_free:info.method || "Free download",down_direct:"1"
   });
+  if (info.dlToken) body.set("dl_token",info.dlToken);
   return {seconds,body};
 }
 
-async function requestRedirect(body,options) {
-  const {response,location} = await requestLocation(endpoint,{...options,method:"POST",body});
+async function requestRedirect(action,body,options) {
+  const {response,location} = await requestLocation(action,{...options,method:"POST",body});
   if (response.type !== "opaqueredirect") {
     await response.body?.cancel();
     checkStatus(response);
@@ -79,7 +86,7 @@ export async function resolveFileKeeper(item,signal,onStatus=()=>{}) {
       signal:AbortSignal.any([signal,AbortSignal.timeout(30000)])};
     const res = await fetch(page,options);
     checkStatus(res);
-    if (res.url !== endpoint || !res.headers.get("content-type")?.includes("text/html")) {
+    if (!fileKeeperEndpoint(res.url) || !res.headers.get("content-type")?.includes("text/html")) {
       await res.body?.cancel();
       throw problem("fkInvalid");
     }
@@ -88,7 +95,7 @@ export async function resolveFileKeeper(item,signal,onStatus=()=>{}) {
     onStatus(msg("fkWait",seconds,item.name));
     await countdown(signal,seconds*1000+300);
     options.signal = AbortSignal.any([signal,AbortSignal.timeout(30000)]);
-    return requestRedirect(body,options);
+    return requestRedirect(res.url,body,options);
   });
 }
 

@@ -96,6 +96,7 @@ sealed partial class TransferList
     // under empty space. Capture drags there and in the left gutter first.
     Point? origin;
     Point pointer;
+    Rectangle emptyInk;
     HashSet<int> baseline=[];
     readonly System.Windows.Forms.Timer scroll=new(){Interval=70};
     int ContentY(int y)=>y+Math.Max(0,TopIndex)*ItemHeight;
@@ -135,7 +136,11 @@ sealed partial class TransferList
     internal void FinishDrag(){
         if(origin==null)return;
         origin=null;scroll.Stop();baseline.Clear();
-        Capture=false;Invalidate();
+        if(Capture)Capture=false;
+        if(!Disposing && IsHandleCreated){
+            Invalidate();
+            Update();
+        }
     }
     protected override void OnMouseCaptureChanged(EventArgs e){
         if(!Capture)FinishDrag();
@@ -145,13 +150,56 @@ sealed partial class TransferList
         if(disposing){FinishDrag();scroll.Dispose();}
         base.Dispose(disposing);
     }
+    Rectangle SelectionBox(){
+        if(origin is not Point start)return Rectangle.Empty;
+        int y=start.Y-ContentY(0);
+        if(Math.Abs(y-pointer.Y)<3)return Rectangle.Empty;
+        return Rectangle.FromLTRB(Math.Min(start.X,pointer.X),Math.Min(y,pointer.Y),
+            Math.Max(start.X,pointer.X),Math.Max(y,pointer.Y));
+    }
+    static void DrawSelectionBox(Graphics g,Rectangle box){
+        using var fill=new SolidBrush(Color.FromArgb(36,Lilac));
+        using var edge=new Pen(Lilac);
+        g.FillRectangle(fill,box);
+        g.DrawRectangle(edge,box);
+    }
+
+    // Opaque, owner-drawn list boxes repaint the rows but can leave the
+    // unused area untouched. Restore only the affected background pixels,
+    // including the far edge of the outline, even after capture is lost.
+    void PaintEmptySelection(){
+        var box=SelectionBox();
+        var blank=ClientRectangle;
+        int bottom=Items.Count==0?0:GetItemRectangle(Items.Count-1).Bottom;
+        blank=Rectangle.FromLTRB(0,Math.Clamp(bottom,0,blank.Height),blank.Width,blank.Height);
+        var current=box.IsEmpty?Rectangle.Empty:Rectangle.Intersect(blank,Rectangle.Inflate(box,1,1));
+        var previous=Rectangle.Intersect(emptyInk,blank);
+        emptyInk=current;
+        var dirty=previous.IsEmpty?current:current.IsEmpty?previous:Rectangle.Union(previous,current);
+        if(dirty.Width<=0 || dirty.Height<=0)return;
+        using var g=CreateGraphics();
+        DrawEmptyArea(g,dirty,current.IsEmpty?Rectangle.Empty:box);
+#if DEBUG
+        if(SelectionSurface!=null){
+            using var surface=Graphics.FromImage(SelectionSurface);
+            DrawEmptyArea(surface,dirty,current.IsEmpty?Rectangle.Empty:box);
+        }
+#endif
+    }
+    void DrawEmptyArea(Graphics g,Rectangle dirty,Rectangle box){
+        using var background=new SolidBrush(BackColor);
+        g.SetClip(dirty);
+        g.FillRectangle(background,dirty);
+        if(!box.IsEmpty)DrawSelectionBox(g,box);
+    }
     protected override void WndProc(ref Message m){
-        const int Paint=0x0f,Move=0x200,Down=0x201,Up=0x202,Double=0x203;
+        const int Paint=0x0f,CancelMode=0x1f,Move=0x200,Down=0x201,Up=0x202,Double=0x203;
+        if(m.Msg==CancelMode)FinishDrag();
         if(m.Msg is Down or Double or Move or Up){
             var p=new Point(unchecked((short)m.LParam.ToInt64()),unchecked((short)(m.LParam.ToInt64()>>16)));
             if(origin!=null){
-                if(m.Msg==Move)DragTo(p);
-                if(m.Msg==Up)FinishDrag();
+                if(m.Msg==Up || m.Msg==Move && (m.WParam.ToInt64()&1)==0)FinishDrag();
+                else if(m.Msg==Move)DragTo(p);
                 return;
             }
             if(m.Msg is Down or Double){
@@ -167,15 +215,6 @@ sealed partial class TransferList
             }
         }
         base.WndProc(ref m);
-        if(m.Msg==Paint && origin is Point start){
-            int y=start.Y-ContentY(0);
-            var box=Rectangle.FromLTRB(Math.Min(start.X,pointer.X),Math.Min(y,pointer.Y),
-                Math.Max(start.X,pointer.X),Math.Max(y,pointer.Y));
-            if(box.Height<3)return;
-            using var g=CreateGraphics();
-            using var fill=new SolidBrush(Color.FromArgb(36,Lilac));
-            using var edge=new Pen(Lilac);
-            g.FillRectangle(fill,box);g.DrawRectangle(edge,box);
-        }
+        if(m.Msg==Paint && (origin!=null || !emptyInk.IsEmpty))PaintEmptySelection();
     }
 }

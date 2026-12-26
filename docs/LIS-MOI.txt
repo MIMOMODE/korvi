@@ -10,9 +10,10 @@ avant d’ajouter une fiche si tu veux la vérifier. Une empreinte correcte
 ne garantit pas la sécurité du fichier. Laisse les fichiers bloqués en
 quarantaine.
 
-Tu as déjà la version 1.3 ? Relance le nouvel installateur pour obtenir
-les boutons MP4 et MP3 et la configuration automatique des outils. Recharge
-ensuite Korvi dans ton navigateur et actualise les onglets ouverts.
+Tu as déjà la version 1.3 ? Télécharge le nouvel installateur pour choisir
+tes packs FitGirl et profiter du correctif FileKeeper. Mets les transferts
+en pause, quitte Manager depuis la zone de notification et lance le fichier.
+Recharge Korvi dans ton navigateur et actualise les onglets ouverts.
 Le bouton de mise à jour ignore les versions portant le même numéro.
 
 Version 1.3 publiée et vérification du téléchargement
@@ -123,8 +124,15 @@ UTILISATION
 Colle une adresse dans l’extension ou clique sur le bouton de la fiche.
 La file traite jusqu’à 40 jeux, un lien par ligne. Pour les archives,
 l’envoi automatique est facultatif et exige une sélection complète.
-Pour FitGirl, l’extension cherche les volumes manquants sur FileKeeper
-et DataNodes. Garde le navigateur ouvert pour renouveler les liens.
+La file utilise tes préférences enregistrées.
+
+Sur une fiche FitGirl qui propose des packs séparés, laisse Jeu coché.
+Décoche Langues et Options, puis déplie Langues et coche les packs voulus.
+Vérifie aussi les DLC proposés. Liens seuls vérifie ta sélection sans
+démarrer le transfert. Démarrer dans Korvi Manager envoie le lot quand
+tous les liens sont prêts. Garde le navigateur ouvert pendant la recherche
+sur FileKeeper et DataNodes. FileKeeper peut imposer un délai par fichier.
+
 Dans Korvi Manager, chaque lot occupe une seule ligne. Clique sur la
 flèche pour voir les fichiers. Clique dans une zone vide et fais glisser
 la souris pour sélectionner plusieurs lignes. Maintiens Ctrl pour étendre
