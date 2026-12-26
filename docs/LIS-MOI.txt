@@ -10,7 +10,12 @@ avant d’ajouter une fiche si tu veux la vérifier. Une empreinte correcte
 ne garantit pas la sécurité du fichier. Laisse les fichiers bloqués en
 quarantaine.
 
-Version 1.3 et vérification du téléchargement
+Tu as déjà la version 1.3 ? Relance le nouvel installateur pour obtenir
+les boutons MP4 et MP3 et la configuration automatique des outils. Recharge
+ensuite Korvi dans ton navigateur et actualise les onglets ouverts.
+Le bouton de mise à jour ignore les versions portant le même numéro.
+
+Version 1.3 publiée et vérification du téléchargement
 https://github.com/MIMOMODE/korvi/releases/tag/v1.3
 https://github.com/MIMOMODE/korvi/blob/v1.3/docs/RELEASE-1.3.md
 Guide illustré en français
@@ -24,21 +29,37 @@ ou ouvre un fichier TXT en UTF-8. Check headers recherche les noms et
 tailles manquants. Corrige les lignes signalées avant de lancer le lot.
 Set folders permet de choisir les dossiers par catégorie.
 
-Les options de Réglages > Navigateur sont désactivées par défaut.
+Garde ta connexion Internet pendant l’installation. Korvi télécharge,
+vérifie et configure FFmpeg, FFprobe, yt-dlp et sa propre copie de Node.js
+pour ton compte Windows sans modifier le PATH du système. Laisse ces
+outils dans %LOCALAPPDATA%\Korvi\tools. En cas d’échec, vérifie ta
+connexion et l’espace disponible, puis clique sur Retry tools dans
+Korvi Setup pour réessayer sans réinstaller Manager.
+
+Charge l’extension dans le navigateur. Dans Réglages > Navigateur,
+active Sur ce site ou MP4 et MP3 sur tous les sites HTTPS. Autorise
+l’accès et lance la lecture. Clique sur MP4 pour la vidéo ou MP3 pour le
+son. Les directs et les médias protégés ou nécessitant une connexion ne
+sont pas pris en charge.
+
+Si YouTube renvoie le code 403 ou 410 pour une vidéo publique, Manager
+demande une fois de nouveaux liens. Pour un échec antérieur à la mise à
+jour, vérifie que la file ne contient pas de doublon avant de cliquer
+sur Retry.
+
 Active séparément le clic droit, la recherche de médias dans l’onglet
 et la prise en charge des téléchargements sur les domaines autorisés.
 En cas d’envoi incertain, vérifie les deux files avant de réessayer.
 
-Pour enregistrer une vidéo HLS ou DASH à la demande non protégée, ou
-extraire une piste audio locale, ouvre Media (Ctrl+M) > Audio tools >
-Choose tools.
-Choisis un dossier fiable avec ffmpeg.exe et ffprobe.exe et vérifie les
-empreintes avant de confirmer. Original évite de réencoder la piste.
-Ces outils facultatifs ne sont pas inclus dans le programme d’installation.
-Dans Media > Video link, colle le lien .m3u8 ou .mpd, choisis Inspect,
-sélectionne la qualité et les pistes, puis clique sur Queue video.
+Ouvre Media (Ctrl+M). Pour une vidéo HLS ou DASH à la demande non
+protégée, choisis Video link, colle le lien .m3u8 ou .mpd, clique sur
+Inspect, sélectionne la qualité et les pistes, puis clique sur Queue video.
 Pour un fichier local, choisis Audio tools > Open media, sélectionne
-une piste et un format puis clique sur Export audio.
+une piste et un format puis clique sur Export audio. Original permet de
+copier la piste sans la réencoder.
+
+Pour choisir tes propres outils, ouvre Media > YouTube tools. Pour changer
+uniquement FFmpeg et FFprobe, utilise Media > Audio tools > Choose tools.
 
 Dans Démarrer > Korvi, ouvre Korvi Manager pour suivre les fichiers.
 Korvi Setup sert à installer l’extension dans un autre navigateur ou à
@@ -66,14 +87,16 @@ window. Les nouveaux dossiers portent le nom du jeu.
 
 INSTALLER OU METTRE À JOUR
 
-1. Télécharge le seul programme d’installation de Manager et de l’extension.
+1. Télécharge l’installateur Windows. La première installation télécharge
+   environ 181 Mo d’outils. Prévois 400 Mio libres sur le disque Windows.
    https://github.com/MIMOMODE/korvi/releases/download/v1.3/Korvi-Manager-v1.3-setup.exe
-   Vérifie le fichier avec les instructions de la version 1.3. Pour une
+   Pour ce fichier, suis les instructions de vérification de GitHub. Pour une
    mise à jour, mets tes transferts en pause et quitte Manager depuis la
    zone de notification. Garde AppData et les fichiers en cours en place.
    Lance Korvi-Manager-v1.3-setup.exe.
 2. Dans « Browser », choisis Chrome, Opera, Firefox, Brave ou Zen. Pour
-   Opera GX, choisis Opera. Clique sur « Install and open » puis « Copy path ».
+   Opera GX, choisis Opera. Clique sur « Install and open ». Attends la
+   fin de l’installation, puis clique sur « Copy path ».
 3. Chrome, Opera et Brave ouvrent la page des extensions automatiquement.
    Si besoin, saisis chrome://extensions/, opera://extensions/ ou
    brave://extensions/. Active le mode développeur, clique sur « Charger

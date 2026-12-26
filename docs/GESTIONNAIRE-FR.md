@@ -2,15 +2,17 @@
 
 [Télécharger Korvi pour Windows x64](https://github.com/MIMOMODE/korvi/releases/download/v1.3/Korvi-Manager-v1.3-setup.exe) · [Version 1.3 sur GitHub](https://github.com/MIMOMODE/korvi/releases/tag/v1.3) · [Notes de version](RELEASE-1.3.md) · [English](GUIDE.md) · [العربية](README.txt)
 
-**Si tu télécharges uniquement depuis FitGirl, DODI ou Online-Fix, tu n’as rien à activer.** Le bouton sur la fiche, la sélection des fichiers et langues, la file par jeu et le choix de JDownloader restent disponibles. Les trois options de la section **Navigateur** sont désactivées à la première installation. Elles utilisent Korvi Manager directement.
+**Si tu télécharges uniquement depuis FitGirl, DODI ou Online-Fix, tu n’as rien à activer.** Le bouton sur la fiche, la sélection des fichiers et langues, la file par jeu et le choix de JDownloader restent disponibles. Les boutons MP4 et MP3 utilisent Korvi Manager et demandent ton autorisation avant de s’afficher sur les sites.
+
+**Tu as déjà la version 1.3 ?** Si ton installation précède l’arrivée des [boutons MP4 et MP3](#télécharger-depuis-un-lecteur), télécharge à nouveau l’EXE de la version 1.3, exécute-le et recharge Korvi dans le navigateur. Le numéro de version reste le même, donc Korvi peut indiquer que tu es déjà à jour.
 
 ## Installer ou mettre à jour sur Windows x64
 
 Le fichier **Korvi-Manager-v1.3-setup.exe** contient Manager et l’extension. Tu n’as pas besoin des archives du code source proposées par GitHub. [Vérifie le programme](GUIDE.md#verify-a-download) avec les empreintes et la signature du projet dans les [notes de version](RELEASE-1.3.md).
 
 1. Si tu mets Korvi à jour, laisse les transferts se terminer ou mets-les en pause, puis quitte Manager depuis l’icône près de l’horloge. Conserve le dossier `%LOCALAPPDATA%\Korvi`, tes dossiers de téléchargement et les fichiers partiels.
-2. Lance le programme avec le même compte Windows. Dans **Browser**, choisis ton navigateur puis clique sur **Install and open** et **Copy path**. Pour Opera GX, choisis **Opera**.
-3. Si l’extension est déjà chargée depuis le dossier de Korvi, recharge-la sur la page des extensions. Sinon, suis les instructions du tableau. Actualise ensuite les onglets ouverts.
+2. Garde ta connexion Internet pour la [configuration automatique des outils](#configuration-automatique-des-outils-multimédias). Prévois environ 181 Mo de téléchargement et au moins 400 Mio libres sur le disque Windows. Lance le programme avec le même compte Windows. Dans **Browser**, choisis ton navigateur puis clique sur **Install and open**. Pour Opera GX, choisis **Opera**.
+3. Attends le message **Manager and media tools ready**. Si l’extension est déjà chargée depuis le dossier de Korvi, recharge-la sur la page des extensions. Sinon, clique sur **Copy path** et suis les instructions du tableau. Actualise ensuite les onglets ouverts.
 4. Dans l’extension, choisis **Réglages → Ouvrir Korvi Manager** pour vérifier la connexion. Relance les transferts en pause. Si une source a changé ou ne permet pas la reprise, le fichier concerné peut devoir repartir de zéro.
 
 | Navigateur | Page à ouvrir au besoin | Action |
@@ -54,7 +56,7 @@ https://example.org/download?id=42 | Transcription.pdf
 
 ## Utiliser le navigateur
 
-Ouvre **Réglages → Navigateur** dans l’extension. Les trois fonctions sont indépendantes.
+Ouvre **Réglages → Navigateur** dans l’extension. Ces fonctions sont indépendantes des boutons sur les lecteurs.
 
 | Option | Utilisation |
 | --- | --- |
@@ -74,15 +76,54 @@ Le navigateur met le fichier en pause pendant que Manager vérifie les premiers 
 
 Le transfert automatique exige une requête GET publique en HTTPS et une correspondance fiable avec le téléchargement. Il écarte notamment les transferts privés, les redirections, les formulaires POST, les liens locaux, les programmes, les torrents et les sources de jeux gérées séparément. Korvi ne transmet aucun cookie ni en-tête d’authentification au gestionnaire. Une adresse signée peut elle-même contenir un secret. Évite de la publier dans un rapport.
 
-Pour revenir au fonctionnement initial, désactive les trois options. La désactivation de la prise en charge automatique retire les autorisations de sites de cette fonction. L’autorisation de téléchargement peut aussi servir à récupérer une pièce jointe torrent. Les paramètres de téléchargement des jeux restent séparés.
+Pour arrêter les transferts automatiques, désactive **Téléchargements du navigateur**. Les sites également autorisés pour les boutons MP4 et MP3 peuvent conserver leur accès. L’autorisation de téléchargement peut aussi servir à récupérer une pièce jointe torrent. Les paramètres de téléchargement des jeux restent séparés.
+
+## Configuration automatique des outils multimédias
+
+Garde ta connexion Internet pendant l’installation. Après le clic sur **Install and open**, Korvi télécharge et vérifie FFmpeg, FFprobe, yt-dlp et sa propre copie de Node.js. Il configure ces quatre programmes pour ton compte Windows sans modifier le PATH du système. Tu peux lancer ton premier téléchargement sans sélectionner de fichiers ni de dossiers.
+
+![Téléchargement de FFmpeg et FFprobe pendant l’installation pour Chrome](setup-media-progress.png)
+
+Korvi réutilise les composants déjà vérifiés. L’option [d’installation silencieuse](GUIDE.md#automatic-media-setup) permet de mettre à jour Korvi et ses outils sans ouvrir la fenêtre de configuration. Le navigateur conserve le contrôle des autorisations.
+
+Si le téléchargement des outils échoue, vérifie ta connexion et l’espace disponible, puis clique sur **Retry tools** dans Korvi Setup. Cette action reprend la configuration des outils sans réinstaller Manager. Laisse les outils dans `%LOCALAPPDATA%\Korvi\tools`.
+
+![Bouton Retry tools après une coupure réseau pendant l’installation](setup-media-retry.png)
+
+<details>
+<summary>Choisir tes propres outils</summary>
+
+Dans **Media → YouTube tools**, sélectionne [yt-dlp.exe](https://github.com/yt-dlp/yt-dlp/releases/latest), [Node.js](https://nodejs.org/en/download/) 22 ou plus récent ou [Deno](https://docs.deno.com/runtime/getting_started/installation/) 2.3 ou plus récent, puis le dossier contenant `ffmpeg.exe` et `ffprobe.exe`. Vérifie les chemins et les empreintes avant de confirmer. Si tu remplaces un programme, approuve-le à nouveau.
+
+Pour changer uniquement FFmpeg et FFprobe, ouvre **Media → Audio tools → Choose tools** et sélectionne leur dossier commun. Choisis une [version Windows de FFmpeg](https://ffmpeg.org/download.html) provenant d’une source fiable.
+
+</details>
+
+## Télécharger depuis un lecteur
+
+Utilise ces boutons uniquement pour les contenus que tu as le droit de télécharger. Le navigateur demande ton autorisation quand tu les actives pour la première fois sur un site ou sur tous les sites HTTPS.
+
+1. Sur une page avec un lecteur, ouvre **Korvi → Réglages → Navigateur**. Active **Sur ce site** ou **MP4 et MP3 sur tous les sites HTTPS** et accepte la permission du navigateur. Sur YouTube, tu peux aussi ouvrir Korvi et choisir **Afficher sur ce site**.
+2. Lance la lecture. Si la page contient plusieurs lecteurs, survole celui qui t’intéresse. Clique sur **MP4** pour la vidéo avec son ou sur **MP3** pour la piste audio. La croix réduit la barre et le bouton **K** la réaffiche.
+3. Suis le transfert dans Manager. Le mode Gaming le reporte. Prévois de la place pour la source et le résultat.
+
+<img src="player-video.png" width="650" alt="Boutons MP4 et MP3 dans un lecteur vidéo">
+
+<img src="player-audio.png" width="460" alt="Boutons MP4 et MP3 au-dessus du lecteur audio">
+
+<img src="popup-youtube.png" width="354" alt="Titre de la vidéo YouTube, durée et raccourci Show on this site dans Korvi">
+
+Sur un lecteur audio seul, le MP4 contient uniquement du son. Une vidéo muette ne produit pas de MP3. La conversion MP3 utilise 320 kbit/s et conserve sans réencodage les pistes déjà en MP3.
+
+Si la barre manque, autorise aussi le site du lecteur intégré et recharge la page. Les liens directs et les listes HLS ou DASH à la demande compatibles sont pris en charge. Les directs, les contenus protégés et les vidéos exigeant une connexion ne fonctionnent pas. Certaines adresses temporaires `blob:` ne permettent pas d’identifier le fichier.
+
+**YouTube reste à 0 octet ?** Après une erreur HTTP 403 ou 410, Manager recherche une fois des liens valides. Il reprend un fichier partiel uniquement si les pistes correspondent toujours. Si le transfert affichait déjà **Failed** avant la mise à jour, vérifie qu’il n’est pas en double dans la file puis clique une fois sur **Retry**.
+
+Pour retirer les boutons, désactive l’option globale et supprime les sites autorisés individuellement. Pour révoquer l’accès global, vérifie aussi les autorisations de Korvi dans le navigateur.
 
 ## Enregistrer une vidéo
 
-Pour un lien direct MP4 ou WebM, choisis **Add download**. Pour assembler un MKV à partir d’une vidéo à la demande ou exporter une piste audio, installe séparément FFmpeg et FFprobe. Les directs, flux chiffrés et contenus protégés par DRM sont exclus. Enregistre uniquement les vidéos auxquelles tu as droit.
-
-1. Choisis une compilation Windows depuis [la page de téléchargement de FFmpeg](https://ffmpeg.org/download.html), par exemple [Windows Essentials](https://www.gyan.dev/ffmpeg/builds/). Vérifie l’empreinte publiée de l’archive et décompresse-la dans un emplacement stable.
-2. Ouvre **Media** (Ctrl+M) → **Audio tools → Choose tools**. Sélectionne le dossier `bin` contenant `ffmpeg.exe` et `ffprobe.exe`. Vérifie le chemin et les empreintes avant de confirmer. Les empreintes des deux fichiers diffèrent de celle de l’archive.
-3. Manager vérifie les deux exécutables approuvés avant utilisation. Après leur mise à jour, sélectionne-les et vérifie-les à nouveau. **Disable** oublie cette association.
+Pour un lien direct MP4 ou WebM, choisis **Add download**. Korvi configure FFmpeg et FFprobe pendant l’installation. Les directs, flux chiffrés et contenus protégés par DRM sont exclus. Enregistre uniquement les vidéos auxquelles tu as droit.
 
 Pour un flux HLS ou DASH à la demande, sélectionne-le dans **Médias de cet onglet** ou utilise **Media → Video link**. Colle l’adresse du manifeste `.m3u8` ou `.mpd`, puis clique sur **Inspect**. Choisis une définition, une piste audio et éventuellement des sous-titres compatibles. La liste des pistes s’adapte à la définition. Modifie le nom du MKV puis clique sur **Queue video**.
 

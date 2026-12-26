@@ -35,7 +35,7 @@ sealed partial class VodManifest
     internal static InvalidDataException Unsupported()=>new("Unsupported stream");
     static string Digest(string input)=>Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(input)));
 
-    internal VodManifest(Uri url,byte[] bytes){
+    internal VodManifest(Uri url,byte[] bytes,bool allowAudioOnly=false){
         root=Guard.Web(url.AbsoluteUri);
         if(bytes.Length is 0 or >MaxBytes)throw Invalid();
         try{
@@ -45,6 +45,9 @@ sealed partial class VodManifest
             if(body.StartsWith("#EXTM3U",StringComparison.Ordinal))ReadHls();
             else if(body.StartsWith('<'))ReadDash();
             else throw Invalid();
+            // Automatic audio exports can use an audio-only DASH adaptation
+            // as the primary track. The existing manual video picker cannot.
+            if(allowAudioOnly && videos.Count==0 && audio.Count>0){videos.AddRange(audio);audio.Clear();}
             if(videos.Count==0)throw Unsupported();
         }catch(Exception e) when(e is XmlException or FormatException or OverflowException or DecoderFallbackException){
             throw Invalid();

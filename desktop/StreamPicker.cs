@@ -20,7 +20,10 @@ sealed partial class Window
         reviewingLink=true;
         try{
             Reveal();
-            if(FileCategories.IsStream(request.Source,request.Media))StreamPicker(request.Source,request);
+            if(MediaExport.From(request) is {} export){
+                if(export.Ready || ConfigureMediaTools(export.Kind=="youtube",request))
+                    manager.FinishMediaReview(request);
+            }else if(FileCategories.IsStream(request.Source,request.Media))StreamPicker(request.Source,request);
             else ImportLinks(request.Source,request);
         }catch(Exception error){
             MessageBox.Show(this,ErrorAdvice.Explain(error),"Browser request",MessageBoxButtons.OK,MessageBoxIcon.Warning);
@@ -31,20 +34,25 @@ sealed partial class Window
     }
 
     void ShowMedia(){
-        using var form=Sheet("Media",303,550);
+        using var form=Sheet("Media",395,550);
         LabelAt(form,"Save a video",24,61,292,26,16,true);
         LabelAt(form,"Inspect an HLS or DASH playlist and choose tracks for a video on demand.",24,87,300,53,13);
         var video=Tool(form,"Video link","media",350,79,173,()=>form.DialogResult=DialogResult.Yes);
         LabelAt(form,"Extract audio",24,153,305,26,16,true);
         LabelAt(form,"Choose a local file, keep the original track or export another format.",24,178,300,54,13);
         Tool(form,"Audio tools","down",350,173,173,()=>form.DialogResult=DialogResult.No);
-        var status=LinkStatus(form,24,240,480,44);
+        LabelAt(form,"YouTube",24,245,305,26,16,true);
+        LabelAt(form,MediaTools.YouTubeAvailable?"Tools selected. Open Korvi on the video and choose MP4 or MP3.":
+            "Choose the local tools for MP4 video and MP3 audio from the extension.",24,270,300,54,13);
+        Tool(form,"YouTube tools","settings",350,265,173,()=>form.DialogResult=DialogResult.Retry);
+        var status=LinkStatus(form,24,332,492,46);
         status.Text=MediaTools.Available?"FFmpeg configured. Only save media you have permission to use.":
             "Choose FFmpeg and FFprobe in Audio tools. Direct MP4 and WebM files work without these tools.";
         form.AcceptButton=video;
         switch(form.ShowDialog(this)){
             case DialogResult.No:OpenAudio();break;
             case DialogResult.Yes:StreamPicker();break;
+            case DialogResult.Retry:ConfigureMediaTools(true);break;
         }
     }
 

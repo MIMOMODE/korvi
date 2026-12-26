@@ -24,6 +24,25 @@ static class Program
         if(args.Length==2 && args[0]=="--test")return Checks.Run(args[1]).GetAwaiter().GetResult();
 #endif
         if(args.Length==2 && args[0]=="--verify-package")return SetupPackage.Matches(args[1])?0:2;
+        if(args is ["--verify-media"]){
+            try{
+                MediaTools.VerifyConfigured(CancellationToken.None).GetAwaiter().GetResult();
+                return 0;
+            }catch{return 1;}
+        }
+        if(args is ["--install-silent"] or ["--install-silent",_]){
+            try{
+                var targets=SetupPackage.SilentTargets(Bridge.Root,args.ElementAtOrDefault(1));
+                if(targets.Length==0)return 2;
+                foreach(var target in targets)SetupPackage.Install(target);
+                using var timeout=new CancellationTokenSource(TimeSpan.FromMinutes(30));
+                MediaBootstrap.EnsureAsync(null,timeout.Token).GetAwaiter().GetResult();
+                MediaTools.VerifyConfigured(timeout.Token).GetAwaiter().GetResult();
+                return 0;
+            }catch(MediaError){return 3;}
+            catch(OperationCanceledException){return 4;}
+            catch{return 1;}
+        }
         var reload=SetupShortcuts.ReloadTarget(args);
         bool installing=reload!=null || args.Contains("--install") || SetupPackage.IsInstaller(Environment.ProcessPath!);
         SetupShortcuts.SetIdentity(installing,reload);

@@ -1,4 +1,6 @@
-import {captureAccess,captureSettings,inspectTab,mediaChoices,publicSource,ruleHost,siteOrigins,validName} from "../core/capture.js";
+import {pageAccess} from "../core/page-media.js";
+import {captureAccess,captureSettings,releasableOrigins,inspectTab,mediaChoices,publicSource,ruleHost,siteOrigins,validName} from "../core/capture.js";
+import {watchingYouTube,youtubeId} from "../core/youtube.js";
 import {t} from "../core/i18n.js";
 import {translate} from "./files.js";
 
@@ -91,17 +93,104 @@ async function scan(){
   }catch{hint.textContent=t("capturePrivate");}
 }
 
+// Lifetime is exactly that of the action popup. No content script, broad
+// host grant or background history is needed to follow the current player.
+function bindYouTube(){
+  const card=$("youtubeCard"),title=$("youtubeTitle"),hint=$("youtubeStatus");
+  const buttons={mp4:$("youtubeMp4"),mp3:$("youtubeMp3")};
+  let enabled=false,current,revision=0,timer,busy;
+  const added=new Set();
+  function message(key,error=false){
+    hint.dataset.i18n=key;
+    hint.textContent=t(key);
+    hint.classList.toggle("error",error);
+  }
+  function controls(){
+    for(const [format,button] of Object.entries(buttons)){
+      button.disabled=!!busy || added.has(format);
+      button.setAttribute("aria-busy",String(busy===format));
+    }
+  }
+  async function refresh(attempt=0){
+    clearTimeout(timer);
+    const ticket=++revision;
+    const next=enabled?await watchingYouTube(chrome).catch(()=>null):null;
+    if(ticket!==revision)return;
+    const changed=next?.id!==current?.id || next?.tabId!==current?.tabId;
+    if(changed){added.clear();busy=null;}
+    const reset=changed || next?.issue!==current?.issue;
+    current=next;
+    card.hidden=!next;
+    title.textContent=next?.title || "";
+    if(!next)return;
+    title.hidden=$("youtubeChoices").hidden=!!next.issue;
+    $("youtubeRetry").hidden=!next.issue;
+    const n=next.duration;
+    $("youtubeDuration").textContent=n?[...(n>=3600?[Math.floor(n/3600)]:[]),Math.floor(n/60)%60,n%60]
+      .map((v,i)=>i?String(v).padStart(2,"0"):String(v)).join(":"):"";
+    if(reset)message(next.issue || "youtubeHint");
+    controls();
+    // Allow for the short interval between a URL change and player metadata.
+    if(next.issue==="youtubeWaiting" && attempt<5)timer=setTimeout(()=>refresh(attempt+1),400*(attempt+1));
+  }
+  for(const [format,button] of Object.entries(buttons)){
+    button.onclick=async()=>{
+      if(!current || current.issue || busy || added.has(format))return;
+      const {id,tabId}=current;
+      const active=()=>current?.id===id && current.tabId===tabId;
+      busy=format;
+      controls();
+      message("managerSending");
+      try{
+        const state=await request({type:"captureYouTube",id,tabId,format});
+        if(!active())return;
+        if(state==="committed")added.add(format);
+        message(state==="committed"?"managerSent":"youtubeSetup");
+      }catch(error){
+        if(!active())return;
+        delete hint.dataset.i18n;
+        hint.textContent=error.message;
+        hint.classList.add("error");
+        await refresh();
+      }finally{
+        if(active()){busy=null;controls();}
+      }
+    };
+  }
+  $("youtubeRetry").onclick=()=>refresh();
+  chrome.tabs.onUpdated?.addListener((id,change,tab)=>{
+    if(!enabled || !tab.active || (!change.url && !change.title && change.status!=="complete"))return;
+    if(id===current?.tabId || youtubeId(change.url || tab.url))void refresh();
+  });
+  chrome.tabs.onActivated?.addListener(()=>{if(enabled)void refresh();});
+  return value=>{
+    if(enabled===value)return;
+    enabled=value;
+    void refresh();
+  };
+}
+
 export async function bindCapture(feedback){
+  const enableYouTube=bindYouTube();
   const saved=await chrome.storage.local.get(["capture","captureWarning"]);
   let settings=captureSettings(saved.capture);
   $("captureWarning").hidden=!saved.captureWarning;
   $("captureDismiss").onclick=()=>chrome.storage.local.remove("captureWarning").catch(()=>feedback(t("storageError"),true));
   const watch=$("captureWatch"),types=$("captureTypes"),min=$("captureMin");
   const required=chrome.runtime.getManifest().host_permissions || [];
+  const allPages=$("captureOnPage"),thisPage=$("capturePageSite");
+  const [tab]=await chrome.tabs.query({active:true,currentWindow:true}).catch(()=>[]);
+  const site=tab?.incognito===false?ruleHost(publicSource(tab.url)?.hostname):null;
+  let broad=await chrome.permissions.contains(pageAccess).catch(()=>false);
+  chrome.permissions.onRemoved?.addListener(async()=>{
+    broad=await chrome.permissions.contains(pageAccess).catch(()=>false);
+    render();
+  });
   const approved=rules=>siteOrigins(rules,required);
   const requestAccess=access=>chrome.permissions.request(access).catch(()=>false);
-  async function release(rules){
-    const origins=approved(rules);
+  async function release(rules,pages=[]){
+    if(broad)return;
+    const origins=releasableOrigins([...approved(rules),...pages.map(host=>"https://"+host+"/*")],required,settings);
     if(origins.length)await chrome.permissions.remove({origins});
   }
   async function changeRules(rules){
@@ -115,6 +204,25 @@ export async function bindCapture(feedback){
     $("showMedia").hidden=!settings.media;
     $("captureMenu").checked=settings.menu;
     $("captureMedia").checked=settings.media;
+    allPages.checked=settings.onPage;
+    thisPage.checked=settings.pageSites.includes(site);
+    $("pageSiteLine").hidden=settings.onPage || !site;
+    $("youtubePage").hidden=settings.onPage || thisPage.checked || !/^(?:www\.|m\.)?youtube\.com$/.test(site);
+    $("pageSiteHost").textContent=site || "";
+    $("pageGranted").hidden=settings.onPage || !broad;
+    $("pageSites").replaceChildren(...settings.pageSites.filter(host=>host!==site && !settings.onPage).map(host=>{
+      const row=document.createElement("div"),label=document.createElement("b"),remove=document.createElement("button");
+      label.textContent=host;
+      label.dir="ltr";
+      remove.className="mini";
+      remove.textContent=t("remove");
+      remove.setAttribute("aria-label",t("remove")+" "+host);
+      remove.onclick=()=>removePage(host);
+      row.append(label,remove);
+      return row;
+    }));
+    $("captureYouTube").checked=settings.youtube;
+    enableYouTube(settings.youtube);
     watch.checked=settings.watch;
     $("captureRules").hidden=!settings.watch;
     $("captureDefault").value=settings.action;
@@ -144,7 +252,36 @@ export async function bindCapture(feedback){
       render();
     }
   }
+  async function removePage(host){
+    await save({pageSites:settings.pageSites.filter(value=>value!==host)});
+    await release([],[host]).catch(()=>feedback(t("pageAccess"),true));
+  }
+  allPages.onchange=async()=>{
+    allPages.disabled=true;
+    try{
+      if(allPages.checked){
+        if(!await requestAccess(pageAccess)){render();return feedback(t("pageAccess"),true);}
+        broad=true;
+      }
+      // Removing https://*/* programmatically would revoke required game
+      // hosts on Chromium. Disabling unregisters the script immediately.
+      await save({onPage:allPages.checked});
+    }finally{allPages.disabled=false;}
+  };
+  $("youtubePage").onclick=()=>changePageSite(true);
+  thisPage.onchange=()=>changePageSite(thisPage.checked);
+  async function changePageSite(enable){
+    $("youtubePage").disabled=thisPage.disabled=true;
+    try{
+      if(!site || settings.onPage)return render();
+      if(!enable)return await removePage(site);
+      if(settings.pageSites.length>=50){render();return feedback(t("captureRuleInvalid"),true);}
+      if(!await requestAccess({origins:["https://"+site+"/*"]})){render();return feedback(t("pageAccess"),true);}
+      await save({pageSites:[...settings.pageSites,site]});
+    }finally{$("youtubePage").disabled=thisPage.disabled=false;}
+  }
   $("captureMenu").onchange=e=>save({menu:e.target.checked});
+  $("captureYouTube").onchange=e=>save({youtube:e.target.checked});
   $("captureMedia").onchange=e=>save({media:e.target.checked});
   watch.onchange=async()=>{
     watch.disabled=true;

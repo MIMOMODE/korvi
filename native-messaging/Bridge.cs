@@ -198,8 +198,11 @@ static class Bridge
         string Get(string key)=>cmd.GetProperty(key).GetString()!;
         switch(Get("type")){
             case "show":show();return true;
-            case "capture":{
+            case "capture" or "captureYouTube" or "captureMediaFile":{
                 var capture=cmd.Deserialize<CaptureRequest>(Store.Json)??throw new InvalidDataException("Invalid batch");
+                var expected=MediaExport.From(capture)?.Kind switch{null=>"capture","youtube"=>"captureYouTube",_=>"captureMediaFile"};
+                if(Get("type")!=expected)
+                    throw new InvalidDataException("Invalid batch");
                 return m.Capture(capture);
             }
             case "captureStatus" or "captureCommit" or "captureAbort":
@@ -239,7 +242,7 @@ static class Bridge
                 }).ToArray();
                 var renew=all.Where(t=>t.State=="Refresh" && t.RetryAt<=DateTime.UtcNow).Take(6)
                     .Select(t=>new{t.Id,t.Name,t.Page,t.DataNodes,t.FileKeeper,t.Renewals}).ToArray();
-                return new {fitGirlMagnet=true,onlineShare=true,browserTorrent=true,catalogMagnet=true,selectiveRepack=true,fileKeeperTorrent=true,audioPacks=true,progress,renew,batches=all.Select(t=>t.Batch).Distinct().ToArray(),gaming=m.Settings.Gaming,busy=all.Any(t=>t.Busy),pending=all.Any(t=>t.Busy || t.State is "Queued" or "Waiting" or "Refresh")};
+                return new {fitGirlMagnet=true,onlineShare=true,browserTorrent=true,catalogMagnet=true,selectiveRepack=true,fileKeeperTorrent=true,audioPacks=true,youTube=true,mediaFile=true,progress,renew,batches=all.Select(t=>t.Batch).Distinct().ToArray(),gaming=m.Settings.Gaming,busy=all.Any(t=>t.Busy),pending=all.Any(t=>t.Busy || t.State is "Queued" or "Waiting" or "Refresh")};
             }
             case "renew":
                 m.Control(Get("id"),"renew",cmd.GetProperty("source").GetString());

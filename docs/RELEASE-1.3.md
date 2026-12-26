@@ -1,16 +1,32 @@
 ## [Download Korvi 1.3 for Windows x64](https://github.com/MIMOMODE/korvi/releases/download/v1.3/Korvi-Manager-v1.3-setup.exe)
 
-**Choose `Korvi-Manager-v1.3-setup.exe`.** This one download installs Korvi Manager and extracts the browser extension. GitHub’s source archives are for developers.
+**Already running 1.3?** Download the EXE again to get MP4 and MP3 buttons on supported players, automatic media setup and a fix for expired YouTube links. The version number is unchanged, so **Check for updates** will skip this build.
 
 [English guide](https://github.com/MIMOMODE/korvi/blob/v1.3/docs/GUIDE.md) · [Guide illustré en français](https://github.com/MIMOMODE/korvi/blob/v1.3/docs/GESTIONNAIRE-FR.md) · [العربية](https://github.com/MIMOMODE/korvi/blob/v1.3/docs/README.txt)
 
-### Upgrade from 1.0, 1.1 or 1.2
+### Install or update Korvi
 
 1. Pause active downloads. Exit Manager from its tray icon and run the 1.3 installer for the same Windows account.
-2. Select your browser and choose **Install and open**. Keep your existing Korvi folder. Setup preserves your library, download paths and settings.
+2. Choose Chrome, Opera, Brave, Firefox or Zen and click **Install and open**. Stay online while Setup verifies and configures FFmpeg, FFprobe, yt-dlp and a private copy of Node.js. Allow about 181 MB of downloads and 400 MiB of free space on the Windows drive. Your library, settings and partial files stay in place.
 3. Reload the extension on its extensions page and refresh open tabs. On a first install, follow the on-screen guide to load the extension. For Firefox and Zen, use the **Reload Korvi** shortcut in Start after each browser restart. The add-on is temporary until signed by Mozilla.
 
-The Windows Start menu now has separate **Korvi Manager** and **Korvi Setup** shortcuts. Use the installer to update both components together.
+| Choose your browser | Automatic media setup |
+| --- | --- |
+| ![Korvi Setup ready to install for Chrome](https://raw.githubusercontent.com/MIMOMODE/korvi/v1.3/docs/setup.png) | ![Setup downloading FFmpeg and FFprobe](https://raw.githubusercontent.com/MIMOMODE/korvi/v1.3/docs/setup-media-progress.png) |
+
+If a download fails during installation, check the connection and free space, then choose **Retry tools**. Setup reuses verified files on subsequent installations. The Start menu includes separate **Korvi Manager** and **Korvi Setup** shortcuts.
+
+### Save MP4 or MP3 from a player
+
+1. Open **Korvi → Settings → Browser** on a page with a player. Choose **Only on this site** or **MP4 & MP3 on all HTTPS sites** and approve the browser permission.
+2. Start playback and choose **MP4** or **MP3** on the player. On YouTube you can also check the title and duration in the extension popup.
+3. Follow the transfer in Manager. If a public YouTube stream returns HTTP 403 or 410, Manager checks for fresh links once. It resumes partial transfers only when the tracks match. For a job that failed before the upgrade, select its row and click **Retry**.
+
+![MP4 and MP3 controls on a video player](https://raw.githubusercontent.com/MIMOMODE/korvi/v1.3/docs/player-video.png)
+
+![MP4 and MP3 controls on an audio player](https://raw.githubusercontent.com/MIMOMODE/korvi/v1.3/docs/player-audio.png)
+
+The buttons work with accessible media sources, including supported on-demand HLS and DASH playlists. Live broadcasts, protected streams and videos that require sign-in are unsupported.
 
 ### Choose which downloads to send
 
@@ -27,23 +43,21 @@ Your FitGirl, DODI and Online-Fix workflow stays available, including the choice
 | --- | --- |
 | ![Review a repeated link and a missing name](https://raw.githubusercontent.com/MIMOMODE/korvi/v1.3/docs/manager-links.png) | ![Choose video, audio and subtitles](https://raw.githubusercontent.com/MIMOMODE/korvi/v1.3/docs/manager-video.png) |
 
-**Media tools** require a separate trusted [FFmpeg and FFprobe installation](https://ffmpeg.org/download.html) for playlist assembly and audio export. Configure both in **Media → Audio tools → Choose tools**. Direct files work without them. Live broadcasts and protected streams are unsupported.
-
 <details>
 <summary>Verify the installer</summary>
 
-Open PowerShell in the download folder and run `Get-FileHash -Algorithm SHA256 -LiteralPath ".\Korvi-Manager-v1.3-setup.exe"`. The installer is 54,310,951 bytes.
+Open PowerShell in the download folder and run `Get-FileHash -Algorithm SHA256 -LiteralPath ".\Korvi-Manager-v1.3-setup.exe"`. The installer is 54,391,457 bytes.
 
 **SHA-256**
 
 ```text
-9053fd1d16fd2ab808ddb29c46890ad45d87b80a365f0a754575eb74b48c70cd
+c15513b9000f92cd281b3e87ef7fcd22493347f883fd4e7304cebe0fa470fadb
 ```
 
 **Project signature** (ECDSA P-256, SHA-256, IEEE P1363, Base64)
 
 ```text
-2hntHWSsPqwHNGapS4yBxeDWTB4ZpZJcDivWkqThJh/ScKw9VeQY6WCqOuMzqPsv68aD/wx+ZO59DwF6+5/lRA==
+h5DCSX8QsOoa8sO516zvwN0ReaBvZ8g9RfX7dfPSz2n8p6WfszVThW93KRQkcy3PAPf32HZE3DKlLM2sREJJJg==
 ```
 
 [Verify the signature using the project public key](https://github.com/MIMOMODE/korvi/blob/v1.3/docs/GUIDE.md#verify-a-download). This EXE has no Windows Authenticode signature.

@@ -9,11 +9,11 @@ namespace Korvi;
 sealed class MediaError(string message):Exception(message);
 sealed record MediaInstall(string Directory,string EncoderHash,string ProbeHash);
 
-// Only run the pair the user explicitly approves on this Windows account.
+// Use installer-pinned tools or the user's explicitly approved local builds.
 // A PATH search or a browser message cannot choose a tool.
 static partial class MediaTools
 {
-    internal const string MissingMessage="Open Audio tools and choose a trusted folder containing ffmpeg.exe and ffprobe.exe.";
+    internal const string MissingMessage="Run Korvi Setup again to repair media tools, or choose FFmpeg in Audio tools.";
     static string Configuration=>Path.Combine(Bridge.Root,"tools.json");
     static readonly string[] Names=["ffmpeg.exe","ffprobe.exe"];
 
@@ -24,12 +24,15 @@ static partial class MediaTools
 #if DEBUG
         if(TestInstall!=null || Environment.GetEnvironmentVariable("KORVI_TEST_HOME")!=null)return TestInstall;
 #endif
+        var pair=LoadApproval<MediaInstall>(Configuration)??ManagedSelection()?.Media;
+        return pair?.Directory is {Length:>0} && pair.EncoderHash?.Length==64 && pair.ProbeHash?.Length==64?pair:null;
+    }
+    static T? LoadApproval<T>(string configuration) where T:class{
         try{
-            var file=new FileInfo(Configuration);
+            var file=new FileInfo(configuration);
             if(!file.Exists || file.Length is <=0 or >65536 || file.Attributes.HasFlag(FileAttributes.ReparsePoint))return null;
             var data=ProtectedData.Unprotect(File.ReadAllBytes(file.FullName),null,DataProtectionScope.CurrentUser);
-            var pair=JsonSerializer.Deserialize<MediaInstall>(data);
-            return pair?.Directory is {Length:>0} && pair.EncoderHash?.Length==64 && pair.ProbeHash?.Length==64?pair:null;
+            return JsonSerializer.Deserialize<T>(data);
         }catch(Exception e) when(e is JsonException or CryptographicException or IOException or UnauthorizedAccessException){
             return null;
         }
@@ -41,6 +44,7 @@ static partial class MediaTools
 #if DEBUG
         if(TestInstall!=null || Environment.GetEnvironmentVariable("KORVI_TEST_HOME")!=null){TestInstall=null;return;}
 #endif
+        DisableManaged(false);
         if(File.Exists(Configuration))File.Delete(Configuration);
     }
 
@@ -71,9 +75,9 @@ static partial class MediaTools
     }
     static FileStream OpenRead(string path)=>new(LocalPath(path),FileMode.Open,FileAccess.Read,FileShare.Read,
         65536,FileOptions.Asynchronous|FileOptions.SequentialScan);
-    static async Task<string> Digest(FileStream file,CancellationToken ct){
+    static async Task<string> Digest(FileStream file,CancellationToken ct,string error="Choose the Windows builds of ffmpeg.exe and ffprobe.exe."){
         if(file.Length is <4096 or >1073741824 || file.ReadByte()!='M' || file.ReadByte()!='Z')
-            throw new MediaError("Choose the Windows builds of ffmpeg.exe and ffprobe.exe.");
+            throw new MediaError(error);
         file.Position=0;
         return Convert.ToHexString(await SHA256.HashDataAsync(file,ct));
     }
@@ -84,7 +88,7 @@ static partial class MediaTools
         using var b=OpenRead(Path.Combine(folder,Names[1]));
         return new(folder,await Digest(a,ct),await Digest(b,ct));
     }
-    internal static async Task Approve(MediaInstall selected,CancellationToken ct){
+    static async Task CheckEncoder(MediaInstall selected,CancellationToken ct){
         using var pair=await OpenPair(selected,ct);
         foreach(var exe in Names){
             string version=await Run(selected,exe,["-version"],TimeSpan.FromSeconds(10),ct);
@@ -92,18 +96,24 @@ static partial class MediaTools
                 throw new MediaError("The selected binaries did not identify themselves as FFmpeg and FFprobe.");
         }
         ct.ThrowIfCancellationRequested();
+    }
+    internal static async Task Approve(MediaInstall selected,CancellationToken ct){
+        await CheckEncoder(selected,ct);
 #if DEBUG
         if(TestInstall!=null || Environment.GetEnvironmentVariable("KORVI_TEST_HOME")!=null){
             TestInstall=selected;return;
         }
 #endif
-        Guard.SafeDirectory(Bridge.Root);
+        await SaveApproval(Configuration,selected,ct);
+    }
+    static async Task SaveApproval<T>(string configuration,T selected,CancellationToken ct){
+        Guard.SafeDirectory(Path.GetDirectoryName(configuration)!);
         var data=ProtectedData.Protect(JsonSerializer.SerializeToUtf8Bytes(selected),null,DataProtectionScope.CurrentUser);
-        string stage=Configuration+"."+Guid.NewGuid().ToString("N")+".tmp";
+        string stage=configuration+"."+Guid.NewGuid().ToString("N")+".tmp";
         try{
             await File.WriteAllBytesAsync(stage,data,ct);
             ct.ThrowIfCancellationRequested();
-            File.Move(stage,Configuration,true);
+            File.Move(stage,configuration,true);
         }finally{File.Delete(stage);}
     }
 
@@ -135,7 +145,7 @@ static partial class MediaTools
         "-max_alloc","268435456","-xerror","-n","-abort_on","empty_output_stream","-filter_threads","2"];
     static readonly string[] CleanTags=["-map_metadata","-1","-map_metadata:s","-1","-map_chapters","-1"];
 
-    static async Task<string> Run(MediaInstall selected,string exe,IEnumerable<string> arguments,
+    static Task<string> Run(MediaInstall selected,string exe,IEnumerable<string> arguments,
         TimeSpan timeout,CancellationToken ct,Action<long>? time=null){
         ct.ThrowIfCancellationRequested();
         var start=new ProcessStartInfo(Path.Combine(selected.Directory,exe)){
@@ -146,11 +156,18 @@ static partial class MediaTools
         foreach(var arg in arguments)start.ArgumentList.Add(arg);
         start.Environment.Remove("FFREPORT");
         start.Environment["PATH"]=Environment.SystemDirectory;
+        return RunTool(start,timeout,ct,time,exe=="ffprobe.exe"?
+            "Cannot read this local file. It may be incomplete, protected or unsupported.":
+            "FFmpeg could not finish. Check the codec, source and available disk space.");
+    }
+
+    static async Task<string> RunTool(ProcessStartInfo start,TimeSpan timeout,CancellationToken ct,Action<long>? time,string failure){
+        ct.ThrowIfCancellationRequested();
         using var process=new Process{StartInfo=start};
         using var deadline=CancellationTokenSource.CreateLinkedTokenSource(ct);
         deadline.CancelAfter(timeout);
         try{
-            if(!process.Start())throw new MediaError(MissingMessage);
+            if(!process.Start())throw new MediaError(failure);
         }catch(System.ComponentModel.Win32Exception){throw new MediaError("Windows could not run the media tools. Check the installation.");}
         process.StandardInput.Close();
         void Stop(){
@@ -168,9 +185,7 @@ static partial class MediaTools
                 await errors;
                 await process.WaitForExitAsync(deadline.Token);
                 deadline.Token.ThrowIfCancellationRequested();
-                if(process.ExitCode!=0)throw new MediaError(exe=="ffprobe.exe"?
-                    "Cannot read this local file. It may be incomplete, protected or unsupported.":
-                    "FFmpeg could not finish. Check the codec, source and available disk space.");
+                if(process.ExitCode!=0)throw new MediaError(failure);
                 return text;
             }finally{
                 Stop();

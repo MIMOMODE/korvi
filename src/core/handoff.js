@@ -26,7 +26,9 @@ async function submit(send,payload,deadline){
 
 export async function manualHandoff(send,link,batch=crypto.randomUUID()){
   const {source,name,media}=link;
-  const state=await submit(send,{type:"capture",batch,source,name,media,provisional:false},Date.now()+20000);
+  const type=media==="youtube-mp4" || media==="youtube-mp3"?"captureYouTube":
+    /^(file|hls|dash)-(mp3|mp4)$/.test(media)?"captureMediaFile":"capture";
+  const state=await submit(send,{type,batch,source,name,media,provisional:false},Date.now()+20000);
   if(state!=="committed" && state!=="review")throw problem("handoffUnknown");
   return state;
 }

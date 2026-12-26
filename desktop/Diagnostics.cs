@@ -42,7 +42,7 @@ static class TransferDiagnostics
         string mode=options.Mode switch{
             DownloadMode.Balanced=>"Balanced",DownloadMode.FullSpeed=>"Full speed",DownloadMode.Gaming=>"Gaming",_=>"Unknown"
         };
-        string type=t.Torrent?"BitTorrent":t.StreamChoice!=null?"Video on demand":"Direct file";
+        string type=t.Torrent?"BitTorrent":t.YouTubeFormat!=null?"YouTube":t.MediaFileFormat!=null?"Web media":t.StreamChoice!=null?"Video on demand":"Direct file";
         string schedule=options.StartHour==options.EndHour?"Always on":options.CanRun(DateTime.Now.Hour)?"Open":"Waiting";
         string rate=options.Rate==0?"Unlimited":options.Rate+" KiB/s";
         string progress=t.Size>0?(int)t.Percent+"%":"Unknown size";

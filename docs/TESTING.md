@@ -1,8 +1,27 @@
 # Korvi test results
 
+## Automatic media setup in 1.3
+
+The Windows x64 installer pins the archive and executable SHA-256 digests for [FFmpeg and FFprobe 9.1 Essentials](https://github.com/GyanD/codexffmpeg/releases/tag/9.1), [Node.js 24.24.0](https://nodejs.org/dist/v24.24.0/SHASUMS256.txt) and [yt-dlp 2026.12.12](https://github.com/yt-dlp/yt-dlp/releases/tag/2026.12.12). Tool versions are independent of the Korvi version.
+
+- An isolated online setup recovered from a simulated connection failure using the FFmpeg mirror. A second run reused all four tools with the network disabled. Replacing the staged downloader with invalid bytes triggered a fresh download of only that component.
+- Offline tests cover an invalid digest, short and oversized streams, unexpected redirects, cancellation, concurrent installation and browser selection. The window fixture exercises the progress display and retry without reinstalling the app.
+
+A silent upgrade of an existing 1.3 installation kept the saved queue and settings byte-for-byte intact. The installed Manager passed `--verify-media`. Using the resulting tool configuration, a separate test exported the NASA recording below as H.264/AAC MP4 and MP3. Both files passed their checksum checks and decoded to the end.
+
+## Player buttons and YouTube recovery in 1.3
+
+The player tests use a separate browser profile and an isolated queue. They do not change the installed Windows host.
+
+- A public video initially returned HTTP 403 for both tracks. A second resolution with format checks returned HTTP 206 for each. An isolated test then injected an initial 403 and exercised the Manager’s automatic recovery against the same public video. It saved and verified a checkpoint after the first 8 MiB of the 1,046,965,714-byte video track. The test stopped there. Separate fixtures cover 410 recovery, a second denial, authorization errors and refusing to mix different revisions.
+
+- Chromium exercised the page controls on a [NASA helicopter recording](https://www.youtube.com/watch?v=y5niGi4k9vQ) and on two sample pages using the MDN [flower video](https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4) and [dinosaur sound effect](https://interactive-examples.mdn.mozilla.net/media/cc0-audio/t-rex-roar.mp3). The test profile preauthorized the HTTPS sites. A test adapter relayed the browser messages to the actual Manager dispatcher through a local pipe. All five exported files decoded fully. The NASA sample yielded a 1920 × 1080 H.264/AAC MP4 and a 320 kb/s MP3, both about 165 seconds long.
+- Synthetic browser tests covered a change of video without a reload, YouTube embeds, ad transitions, protected content, a player in an open shadow root, fullscreen wrappers, several players, permission changes and ambiguous playlists. Those tests used a simulated Manager. Firefox 162 also loaded the Gecko build in an isolated profile with a preauthorized test site. Real clicks on both page buttons reached a simulated native port.
+- For the Windows tests, set `KORVI_TEST_FFMPEG` to a trusted FFmpeg directory. Set `KORVI_TEST_YTDLP` and `KORVI_TEST_JS_RUNTIME` to the full paths of approved local executables to include the standalone resolver checks. Run `npm run desktop:test`. The resolver uses generated media and metadata by default. To test a short public video you may download, set `KORVI_TEST_YOUTUBE_ID` to its 11-character ID before testing. This requests both outputs over the network.
+
 ## 1.3 release checks
 
-The 1.3 release build passed 178 extension tests and 475 Windows checks, counting the browser-to-Manager fixture and the WinForms run once each. The embedded setup contains 51 files per browser family, including the file inventory. These checks are separate from the published 1.2 release below.
+The updated 1.3 build passed 194 extension tests and 605 Windows checks, counting the browser-to-Manager fixture and the WinForms run once each. The embedded setup contains 54 files per browser family, including the file inventory. These checks are separate from the published 1.2 release below.
 
 - The extension coordinator and native port adapter exchanged real length-prefixed messages with a DEBUG Manager process. The browser events and HTTP server were simulated. Manager refused a login page, accepted one 262,147-byte file, saved it and reported completion. The test compared every byte and verified that the browser would resume the first item and cancel only the confirmed second one.
 - Additional checks cover lost acknowledgements, duplicate submissions, private destinations, unsafe and mismatched content, a change after restart, 3,000-link list validation, host throttling, connection limits, cancellation and diagnostic redaction. Seven clock-controlled checks exercise the per-host range controller, including overlapping transfers, failed trials, recovery after slower performance and idle expiration.

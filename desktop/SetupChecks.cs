@@ -10,6 +10,7 @@ static partial class Checks
 {
     // Called on the Windows Forms test thread, with a fixture root and a fake browser.
     internal static void VerifyReloadWindow(string parent,Action<Control,string> capture,Action<bool,string> require){
+        VerifyMediaWindow(capture,require);
         var root=Path.Combine(parent,"reload");
         string source=Path.Combine(parent,"reload-fixture.bin");
         File.WriteAllText(source,"non-executable fixture");
@@ -21,7 +22,8 @@ static partial class Checks
             using var window=new SetupWindow(root,_=>installs++,(b,_)=>{
                 require(b==target,"Reload opened the wrong browser");
                 opens++;return Task.FromResult(true);
-            },target){StartPosition=FormStartPosition.Manual,Location=new(-5000,-5000)};
+            },target,(_,_)=>throw new Exception("Reload must not download media tools")){
+                StartPosition=FormStartPosition.Manual,Location=new(-5000,-5000)};
             window.Shown+=(_,_)=>window.BeginInvoke(()=>{
                 require(installs==0 && opens==1 && window.Installed,"Reload uses saved files without reinstalling");
                 require(!window.Controls.OfType<ComboBox>().Single().Visible &&

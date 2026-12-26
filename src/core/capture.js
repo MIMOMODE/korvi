@@ -43,6 +43,16 @@ export function siteOrigins(rules,required=[]){
     .filter(host=>host && !protectedDomains.some(base=>subdomain(base,host) || subdomain(host,base)))
     .map(host=>"https://*."+host+"/*"))];
 }
+// Never remove an origin that also backs a game, a retained site rule or
+// a player. Removing a broad host in Chromium can drop narrower grants too.
+export function releasableOrigins(origins,required,settings){
+  if(settings.onPage)return [];
+  const keep=[...required,...(settings.watch?siteOrigins(settings.rules,required):[]),
+    ...settings.pageSites.map(host=>"https://"+host+"/*")];
+  const base=pattern=>new URL(pattern).hostname.replace(/^\*\./,"");
+  return origins.filter(pattern=>base(pattern)!=="*" && !keep.some(other=>
+    subdomain(base(pattern),base(other)) || subdomain(base(other),base(pattern))));
+}
 export function domainAction(url,settings){
   const host=publicSource(url)?.hostname;
   const rule=host && settings.rules.find(r=>subdomain(host,r.host));
@@ -56,7 +66,10 @@ export function captureSettings(value={}){
     const host=ruleHost(rule?.host);
     if(host && (actions.includes(rule.action) || rule.action==="default") && !rules.some(r=>r.host===host))rules.push({host,action:rule.action});
   }
-  return {menu:value?.menu===true,media:value?.media===true,watch:value?.watch===true,
+  const pageSites=Array.isArray(value?.pageSites)?
+    [...new Set(value.pageSites.slice(0,50).map(ruleHost).filter(Boolean))]:[];
+  return {menu:value?.menu===true,media:value?.media===true,watch:value?.watch===true,youtube:value?.youtube!==false,
+    onPage:value?.onPage===true,pageSites,
     action:actions.includes(value?.action)?value.action:"ask",
     min:Number.isInteger(value?.min) && value.min>=0 && value.min<=1048576?value.min:0,
     types:Array.isArray(value?.types)?[...new Set(value.types.filter(type=>typeof type==="string" &&
@@ -77,6 +90,14 @@ export function validName(name){
   return typeof name==="string" && name.length<=200 && name===name.trim() &&
     !/[<>:"/\\|?*\0-\x1f\u202a-\u202e\u2066-\u2069]/.test(name) &&
     !/^(?:nul|con|aux|prn|lpt\d|com\d)\./i.test(name) && !unsafe.test(name) && supported.test(name);
+}
+// Only the display title is used. Drop path separators, bidi controls,
+// executable suffixes and Windows device names before requesting a format.
+export function outputName(title,format,fallback){
+  const base=title.replace(/[<>:"/\\|?*\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]+/g," ")
+    .replace(/\s+/g," ").slice(0,110).toWellFormed().replace(/^[. ]+|[. ]+$/g,"");
+  const name=base+"."+format;
+  return base && validName(name) && !/^(?:lpt|com)[¹²³]\./i.test(name)?name:fallback+"."+format;
 }
 export function sourceName(raw){
   try{

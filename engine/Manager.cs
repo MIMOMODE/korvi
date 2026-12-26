@@ -75,7 +75,7 @@ sealed partial class Manager : IDisposable
             if(opts.Gaming && !previous.Gaming){
                 // Requeue only work that can continue without throwing away bytes.
                 foreach(var t in state.Items.Where(t=>t.Busy && t.Requested==null &&
-                    (t.StreamChoice!=null || t.State=="Downloading" && (t.Torrent || t.Validator!=null && t.PartCount>1)))){
+                    (t.UsesMediaTools || t.State=="Downloading" && (t.Torrent || t.Validator!=null && t.PartCount>1)))){
                     t.Requested="Queued";t.Stop!.Cancel();
                 }
             }
@@ -257,7 +257,7 @@ sealed partial class Manager : IDisposable
             if(sample)previousTick=now;
             bool window=Settings.CanRun(DateTime.Now.Hour);
             foreach(var t in state.Items){
-                if(t.StreamChoice!=null && !t.Busy && t.State=="Queued")
+                if(t.UsesMediaTools && !t.Busy && t.State=="Queued")
                     t.Detail=Settings.Gaming?"Waiting for Gaming mode to end":"";
                 if(!t.Removing && t.Bytes>0 && t.State=="Downloading") Started(t);
                 if(!t.Torrent && sample){
@@ -275,7 +275,7 @@ sealed partial class Manager : IDisposable
             if(Closing || !window) return;
             var utc=DateTime.UtcNow;
             int available=Settings.FileSlots-state.Items.Count(t=>t.Busy);
-            foreach(var t in state.Items.Where(t=>!t.Busy && !t.Removing && (!Settings.Gaming || t.StreamChoice==null) &&
+            foreach(var t in state.Items.Where(t=>!t.Busy && !t.Removing && (!Settings.Gaming || !t.UsesMediaTools) &&
                 (t.State=="Queued" || t.State is "Waiting" or "Refresh" && t.RetryDue<=utc)).Take(Math.Max(0,available))){
                 // If the browser never replied, try the saved source again.
                 t.RetryAt=default;

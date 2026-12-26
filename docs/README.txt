@@ -9,7 +9,11 @@ Peers can see your IP address and receive data. Turn this off in the
 extension's Settings before adding a page if you want to review it.
 Hashes cannot prove a file is safe. Leave blocked files in quarantine.
 
-Version 1.3 and download verification
+Already on 1.3? Run the installer again to get the player buttons and
+automatic media setup. Reload Korvi in your browser and refresh open tabs.
+The update checker skips releases with the same version number.
+
+Published version 1.3 and download verification
 https://github.com/MIMOMODE/korvi/releases/tag/v1.3
 https://github.com/MIMOMODE/korvi/blob/v1.3/docs/RELEASE-1.3.md
 Illustrated guide
@@ -22,19 +26,34 @@ in Manager. Paste one HTTPS link per line or import a UTF-8 TXT list.
 Use Check headers to look up missing names and sizes. Correct flagged
 rows before adding the batch. Set folders sets a destination per category.
 
-The extension's Settings > Browser controls are off by default. Enable
+Stay online during setup. Korvi downloads, verifies and configures
+FFmpeg, FFprobe, yt-dlp and a private copy of Node.js for your Windows
+account. It leaves the system PATH unchanged. Keep the tools in
+%LOCALAPPDATA%\Korvi\tools. If a download fails, check the connection
+and disk space, then click Retry tools in Korvi Setup.
+
+Load the extension in your browser. In Settings > Browser, enable
+Only on this site or MP4 & MP3 on all HTTPS sites. Grant site access,
+start playback and choose MP4 for video or MP3 for audio. Live,
+protected and sign-in-only media are unsupported.
+
+For a public YouTube video, Manager requests fresh links once after HTTP
+403 or 410. For a row that failed before updating, check for a duplicate
+in the queue before you click Retry.
+
+In the extension's Settings > Browser, enable
 the context menu, media scan or browser handoff separately. Authorize
 each site before handing off its ordinary downloads to Manager. If the
 handoff is uncertain, check both queues before trying again.
 
-Press Ctrl+M to open Media. For unprotected HLS/DASH videos on demand
-and local audio exports, go to Audio tools > Choose tools. Select a
-trusted folder with ffmpeg.exe and ffprobe.exe and verify their hashes.
-Original copies the audio without re-encoding. The tools are optional
-and are distributed separately.
-In Media > Video link, paste a .m3u8 or .mpd link, click Inspect, select
-the quality and tracks, then click Queue video. For a local file, choose
+Press Ctrl+M to open Media. For unprotected HLS/DASH videos on demand,
+open Video link, paste a .m3u8 or .mpd link, click Inspect, select the
+quality and tracks, then click Queue video. For a local file, choose
 Audio tools > Open media, select a track and format, then Export audio.
+Original copies the audio without re-encoding.
+
+To use your own programs, open Media > YouTube tools or change only
+FFmpeg and FFprobe in Media > Audio tools > Choose tools.
 
 Choose Balanced, Full speed or Gaming on the desktop. Gaming starts one
 new stream at a time and defaults to 1 MiB/s. Adjust this in Settings.
@@ -44,13 +63,15 @@ the game folder. Existing transfers keep their original paths.
 
 INSTALL OR UPDATE
 
-1. Download the single installer for Manager and the browser extension.
+1. Download the Windows installer. The first setup downloads about 181 MB
+   of additional tools. Allow at least 400 MiB free on your Windows drive.
    https://github.com/MIMOMODE/korvi/releases/download/v1.3/Korvi-Manager-v1.3-setup.exe
-   Follow the verification steps on the release page. If upgrading, pause
+   Verify GitHub downloads on the release page. If upgrading, pause
    transfers and exit Manager from the tray. Keep AppData and your partial
    files in place. Run Korvi-Manager-v1.3-setup.exe.
 2. Choose Chrome, Opera, Firefox, Brave or Zen from the Browser dropdown.
-   For Opera GX, choose Opera. Click Install and open, then Copy path.
+   For Opera GX, choose Opera. Click Install and open. Wait for setup
+   to finish, then click Copy path.
 3. Chrome, Opera and Brave open Extensions automatically. If needed, enter
    chrome://extensions/, opera://extensions/ or brave://extensions/.
    Enable Developer mode, click Load unpacked and select the copied folder.
@@ -181,17 +202,33 @@ Remove the extension in your browser. This preserves files and settings.
 افتح Details ثم Diagnostics لمعاينة تقرير خالٍ من الروابط والأسماء والمسارات.
 اضغط Copy report لنسخ التقرير إلى الحافظة. لا يُرسل التقرير تلقائيًا.
 
-خيارات المتصفح في إعدادات الإضافة معطّلة افتراضيًا. يمكنك تفعيل قائمة
+أبقِ اتصال الإنترنت نشطًا أثناء التثبيت. حجم تنزيل الأدوات أول مرة نحو 181 ميغابايت.
+ينزّل Korvi أدوات FFmpeg وFFprobe وyt-dlp ونسخة خاصة من Node.js،
+ويتحقّق منها ويضبطها تلقائيًا لحسابك دون تغيير متغيّر PATH للنظام.
+اترك الأدوات في المجلد التالي
+%LOCALAPPDATA%\Korvi\tools
+إذا تعذّر التنزيل، تحقّق من اتصالك والمساحة المتاحة ثم اضغط Retry tools
+في Korvi Setup لإعادة المحاولة دون إعادة تثبيت المدير.
+
+بعد تحميل الإضافة في المتصفح، افتح إعدادات الإضافة ثم المتصفح.
+اسمح بالوصول إلى الموقع الحالي أو جميع مواقع HTTPS. شغّل الفيديو
+واختر MP4 للفيديو أو MP3 للصوت. لا يمكن تنزيل البث المباشر أو المحتوى
+المحمي أو الذي يتطلب تسجيل الدخول.
+
+عند الخطأ 403 أو 410 يطلب المدير روابط جديدة لفيديو YouTube العام مرة واحدة.
+إذا فشل التنزيل قبل التحديث، تأكد من عدم تكراره في قائمة الانتظار ثم اضغط Retry.
+
+من خيارات المتصفح في إعدادات الإضافة يمكنك تفعيل قائمة
 النقر بالزر الأيمن أو البحث عن الوسائط في التبويب الحالي أو نقل التنزيلات
 كلًّا على حدة. أضف المواقع المسموح بها قبل نقل التنزيلات العادية.
 
-اضغط Ctrl+M ثم Audio tools ثم Choose tools وحدّد مجلدًا موثوقًا يحتوي
-على ffmpeg.exe وffprobe.exe وتحقّق من البصمتين قبل الموافقة. هاتان
-الأداتان اختياريتان لتجميع فيديو HLS وDASH غير المحمي عند الطلب أو استخراج
-الصوت محليًا. يحافظ خيار Original على المسار دون إعادة ترميز.
-في Media اختر Video link والصق رابط القائمة ثم اضغط Inspect واختر الجودة
+اضغط Ctrl+M لفتح Media. لفيديوهات HLS وDASH غير المحمية عند الطلب،
+اختر Video link والصق رابط القائمة ثم اضغط Inspect واختر الجودة
 والمسارات المطلوبة ثم Queue video. لاستخراج الصوت من ملف محلي اختر
 Audio tools ثم Open media وحدد المسار والصيغة ثم اضغط Export audio.
+يحافظ خيار Original على المسار دون إعادة ترميز.
+لاستخدام أدواتك الخاصة افتح Media ثم YouTube tools. لتغيير FFmpeg
+وFFprobe فقط، اختر Audio tools ثم Choose tools.
 
 استخدم ملفات يحق لك تنزيلها فقط. يبدأ تنزيل التورنت تلقائيًا للصفحات
 المتوافقة من DODI وOnline-Fix. قد يرى الأقران عنوان IP الخاص بك
@@ -202,13 +239,16 @@ Audio tools ثم Open media وحدد المسار والصيغة ثم اضغط E
 يخفض وضع اللعب الأولوية ويحدّ السرعة ويؤجل فك الضغط. يمكنك تعديل
 الحد وتغيير سلوك إغلاق النافذة من الإعدادات. لكل لعبة جديدة مجلد باسمها.
 
-حمّل ملف التثبيت الذي يتضمن المدير والإضافة وتحقق منه عبر صفحة الإصدار.
+إذا كنت تستخدم الإصدار 1.3، أعد تشغيل برنامج التثبيت للحصول على أزرار التنزيل
+وضبط الأدوات تلقائيًا. لن يقترح مدقق التحديث إصدارًا يحمل الرقم نفسه.
+نزّل برنامج التثبيت من GitHub وتحقق من التوقيع في صفحة الإصدار.
 https://github.com/MIMOMODE/korvi/releases/tag/v1.3
 https://github.com/MIMOMODE/korvi/releases/download/v1.3/Korvi-Manager-v1.3-setup.exe
 للتحديث، أوقف التنزيلات مؤقتًا وأغلق المدير من منطقة الإعلام. احتفظ بمجلد
 AppData والملفات الجزئية وشغّل برنامج التثبيت. بعد التحديث أعد تحميل الإضافة.
 من قائمة Browser اختر Chrome أو Opera أو Firefox أو Brave أو Zen، ثم
-اضغط Install and open وبعدها Copy path لنسخ المسار. اختر Opera لمتصفح Opera GX.
+اضغط Install and open وانتظر اكتمال التثبيت ثم اضغط Copy path لنسخ المسار.
+اختر Opera لمتصفح Opera GX.
 تُفتح صفحة الإضافات تلقائيًا في كروم وأوبرا وبريف. إذا لم تفتح، اكتب
 chrome://extensions/ أو opera://extensions/ أو brave://extensions/ في شريط العنوان.
 فعّل وضع المطوّر، واختر تحميل إضافة غير مضغوطة والصق مسار المجلد ثم أكّد الاختيار.

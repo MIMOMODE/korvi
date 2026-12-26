@@ -1,4 +1,5 @@
 import {captureAccess,captureSettings,candidate,domainAction,getProofs,manualSource,publicSource,validName} from "./capture.js";
+import {watchingYouTube,youtubeFile} from "./youtube.js";
 import {browserHandoff,manualHandoff,recoverBrowser} from "./handoff.js";
 import {problem,textFor,chooseLanguage} from "./i18n.js";
 
@@ -155,6 +156,23 @@ export function captureWorker(api,native){
   async function handle(action,sender){
     if(sender.id!==api.runtime.id)throw problem("badUrl");
     await changing;
+    if(action.type==="captureYouTube"){
+      if(sender.url!==home || sender.tab?.incognito || !settings.youtube ||
+          !Number.isInteger(action.tabId) || typeof action.id!=="string" || !/^[\w-]{11}$/.test(action.id) ||
+          !["mp4","mp3"].includes(action.format))throw problem("badUrl");
+      const key=action.id+"."+action.format;
+      if(accepting.has(key))throw problem("youtubePending");
+      accepting.add(key);
+      try{
+        if(!await native.supportsYouTube())throw problem("youtubeUpdate");
+        // A slow native startup can outlive a SPA navigation. Re-read the
+        // active player and derive the URL and filename here, never from UI.
+        const current=await watchingYouTube(api);
+        if(!settings.youtube || current?.id!==action.id || current.tabId!==action.tabId)throw problem("youtubeChanged");
+        if(current.issue)throw problem(current.issue);
+        return await manualHandoff(send,youtubeFile(current,action.format));
+      }finally{accepting.delete(key);}
+    }
     if(action.type==="captureMedia" && sender.url===home && settings.media && !sender.tab?.incognito){
       const link=manualSource(action.source,action.media);
       if(!link || !link.media)throw problem("captureUnsupported");

@@ -106,7 +106,9 @@ sealed partial class Manager
                     throw new IOException("A completed file changed on disk. It was kept.");
                 DeleteFile(output);
             }
-            if(job.StreamChoice!=null)HttpTransfers.DeleteStreamFiles(job,folder);
+            if(job.YouTubeFormat!=null)HttpTransfers.DeleteYouTubeFiles(job,folder);
+            else if(job.MediaFileFormat!=null)HttpTransfers.DeleteMediaFiles(job,folder);
+            else if(job.StreamChoice!=null)HttpTransfers.DeleteStreamFiles(job,folder);
             var prefix=Path.Combine(folder,".fg-"+job.Id);
             for(int i=0;i<16;i++)DeleteFile(prefix+"."+i);
             foreach(string suffix in new[]{".assembling",".partial",".partial.ranges",".partial.ranges.new"})

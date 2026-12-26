@@ -296,7 +296,23 @@ dialog[open]::backdrop {animation:appear .17s ease-out}
 .brand small {font-size:10px}
 
 /* Optional browser integration, grouped independently of the game settings. */
+#youtubeRetry:not([hidden]) ~ #youtubePage {display:none}
+#youtubeCard:not([hidden]) ~ #source .intro,body:has(#youtubeCard:not([hidden])) #showMedia {display:none}
+#youtubeCard {margin-bottom:15px;padding-bottom:14px;border-bottom:1px solid var(--edge);animation:reveal .19s var(--ease)}
+.videoLabel {display:flex;align-items:center;gap:6px;font-weight:670;letter-spacing:-.2px;color:var(--accent)}
+.videoLabel svg {width:20px;height:20px}
+#youtubeDuration {font-size:12px;letter-spacing:0;font-variant-numeric:tabular-nums;color:var(--quiet);font-weight:550}
+#youtubeTitle {margin:7px 0 11px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;
+  overflow-wrap:anywhere;font-size:17px;line-height:1.3;letter-spacing:-.25px}
+#youtubeChoices {display:grid;gap:8px;grid-template-columns:1fr 1fr}
+#youtubeChoices button {font-size:13px;min-height:35px}
+#youtubeChoices button:enabled:hover svg {transform:translateY(2px)}
+#youtubeStatus {font-size:12px}
+#youtubeStatus.error {color:var(--amber)}
+#youtubeStatus[data-i18n=managerSent] {color:var(--positive)}
 #captureOptions .setting small {display:block;color:var(--quiet);font-size:12px;margin-top:4px}
+#pageSites>div {display:flex;align-items:center;justify-content:space-between;gap:10px;padding:5px 0;font-size:12px}
+#pageSiteHost,#pageSites b {overflow-wrap:anywhere}
 #captureRules input,#captureName {width:100%;padding:7px 9px;font-weight:500}
 #captureRules #captureMin {width:108px}
 #captureRules label[for=captureTypes],#captureNameLine {display:block;margin:11px 0 4px}

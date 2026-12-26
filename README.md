@@ -1,8 +1,10 @@
 # <img src="assets/mark.svg" width="46" height="46" alt="" align="absmiddle"> Korvi 1.3
 
-**Download files, organize multipart transfers and save media on Windows.** Send a game page from Chrome, Opera, Brave, Firefox or Zen to Korvi Manager or JDownloader 2. Use Manager directly for HTTPS links, local torrents, playlists and audio export. The extension supports English, French and Arabic.
+**Download files, organize multipart transfers and save media on Windows.** Send a game page from Chrome, Opera, Brave, Firefox or Zen to Korvi Manager or JDownloader 2. [Choose MP4 or MP3 directly on a compatible player](#download-from-a-player), or import links, torrents and playlists in Manager. The extension supports English, French and Arabic.
 
 **[Download the Windows installer · x64](https://github.com/MIMOMODE/korvi/releases/download/v1.3/Korvi-Manager-v1.3-setup.exe)** · [Release notes and verification](https://github.com/MIMOMODE/korvi/releases/tag/v1.3) · [User guide](docs/GUIDE.md) · [Français](docs/GESTIONNAIRE-FR.md) · [العربية](docs/README.txt)
+
+**Already using 1.3?** To get the player buttons and automatic media setup, [download and run the installer again](#install-korvi-on-windows), then reload the extension. The version number stays the same, so the updater may say you’re up to date.
 
 ![Korvi Manager showing a collapsed batch alongside a single download](docs/manager.png)
 
@@ -13,6 +15,7 @@
 | Send a FitGirl, DODI or Online-Fix page | [Extract and choose files](#send-a-page-to-the-manager). The existing workflow stays active. |
 | Import up to 3,000 HTTPS links | [Paste a list or open a TXT file](#import-a-list-of-links) in Manager with **Ctrl+I**. |
 | Choose which downloads go to Manager | [Enable browser tools](#choose-what-the-browser-sends) for the sites you select. |
+| Download video or audio from a website | [Enable player buttons](#download-from-a-player) for one site or all HTTPS sites. |
 | Save unprotected video or extract an audio track | [Choose a source and track](#save-a-video-or-export-audio) with **Ctrl+M**. |
 | Find a missing volume or explain an error | Expand the group, then open **… → Details → Diagnostics**. Preview the report before copying it. |
 
@@ -25,15 +28,16 @@ Windows alerts group failures by batch. Korvi retries temporary HTTPS failures a
 
 ## Install Korvi on Windows
 
-**Already have Korvi?** Let active downloads finish or pause them. Exit Manager from the tray, run the new installer for the same browser and reload Korvi on the extensions page. Your settings and download library stay in place.
+**[Download Korvi for Windows x64](https://github.com/MIMOMODE/korvi/releases/download/v1.3/Korvi-Manager-v1.3-setup.exe)**. The single EXE includes Korvi Manager and the browser extension. Stay online for setup. The media tools need about 181 MB of downloads and at least 400 MiB free on your Windows drive.
 
-**[Download Korvi for Windows x64](https://github.com/MIMOMODE/korvi/releases/download/v1.3/Korvi-Manager-v1.3-setup.exe)**. This single EXE includes Korvi Manager and the browser extension. You can delete the installer after setup.
+1. If you’re updating, finish or pause your transfers and exit Manager from the tray. Keep your download folders, partial files and `%LOCALAPPDATA%\Korvi` in place to preserve your queue and settings.
+2. [Verify the installer](docs/GUIDE.md#verify-a-download) and run it. Choose **Chrome**, **Opera**, **Firefox**, **Brave** or **Zen** in the **Browser** dropdown and click **Install and open**.
+3. Wait for **Manager and media tools ready**. Korvi [downloads, verifies and configures](docs/GUIDE.md#automatic-media-setup) FFmpeg, FFprobe, yt-dlp and its own copy of Node.js for your Windows account. You don’t need to select any tools.
+4. If Korvi is already loaded from the same folder, click **Reload** on the extension card. Otherwise, click **Copy path** in setup and follow the table for your browser. Disable any older copy loaded from another folder.
 
-1. Exit any running Korvi Manager from the tray. [Verify the installer](docs/GUIDE.md#verify-a-download) and run it.
-2. Choose **Chrome**, **Opera**, **Firefox**, **Brave** or **Zen** in the **Browser** dropdown. Click **Install and open** for that browser.
-3. Click **Copy path**, then follow the matching row below.
-
-From the Windows Start menu, **Korvi Manager** opens the queue and **Korvi Setup** opens the installer. The Firefox and Zen reload shortcuts help you load the temporary add-on again. Keep the installed files in AppData.
+| Choose your browser | Wait for the media tools |
+| --- | --- |
+| ![Browser dropdown in Korvi Setup](docs/setup.png) | ![Setup downloading FFmpeg and FFprobe for Chrome](docs/setup-media-progress.png) |
 
 | Browser | Page to open if needed | What to do |
 | --- | --- | --- |
@@ -42,19 +46,33 @@ From the Windows Start menu, **Korvi Manager** opens the queue and **Korvi Setup
 | Brave | `brave://extensions/` | Turn on **Developer mode**, click **Load unpacked** and select the copied folder. |
 | Firefox or Zen | `about:debugging#/runtime/this-firefox` | Click **Load Temporary Add-on…**, paste the copied path to `manifest.json` and click **Open**. Repeat after each browser restart. |
 
-![Korvi Setup with the Browser dropdown before installation](docs/setup.png)
-
-Keep the installed files in place. Pin Korvi to the toolbar, refresh any open game tabs and choose **Settings → Downloads → Open Korvi Manager** in the extension to check the connection. Sending a transfer starts the manager automatically.
+Pin Korvi to the toolbar, refresh your open tabs and choose **Settings → Downloads → Open Korvi Manager** to check the connection. Sending a transfer starts Manager automatically. From the Windows Start menu, **Korvi Manager** opens the queue and **Korvi Setup** lets you add a browser or repair your installation. The Firefox and Zen reload shortcuts help you load the temporary add-on again.
 
 [Chrome instructions](docs/setup-chrome.png) · [Opera instructions](docs/setup-opera.png) · [Firefox instructions](docs/setup-firefox.png) · [Brave instructions](docs/setup-brave.png) · [Zen instructions](docs/setup-zen.png)
 
-**Already installed?** If Korvi is loaded from this folder, click **Reload** on its card. If you loaded a previous copy from another folder, disable that copy before loading this one. The installer keeps your Korvi Manager settings and downloads.
-
 **Using JDownloader 2?** Select **JDownloader** under **Download manager** and open JDownloader on the same PC. The same installer includes the extension for both managers. For live progress, [connect MyJDownloader](docs/GUIDE.md#live-jdownloader-progress).
+
+## Download from a player
+
+1. Open a page with a video or audio player. In **Korvi → Settings → Browser**, select **Only on this site** or **MP4 & MP3 on all HTTPS sites**. Approve the browser’s permission request. For an embedded player, you may need to allow the player’s site too.
+2. Start playback. If several players are visible, move the pointer over the one you want. Click **MP4** for video with sound or **MP3** for audio. Use **×** to hide the controls and **K** to show them again.
+3. Follow the transfer in Korvi Manager. Your choice of manager for game downloads stays the same. On an audio-only player, MP4 contains only sound. Silent videos support MP4 only.
+
+<img src="docs/player-video.png" width="650" alt="MP4 and MP3 buttons in the upper-right corner of a video player">
+
+<img src="docs/player-audio.png" width="460" alt="Download controls above an audio player">
+
+**On YouTube**, open Korvi while watching a public video. Check the title and duration, then choose **MP4 video**, **MP3 audio** or **Show on this site** to add buttons to the player.
+
+<img src="docs/popup-youtube.png" width="354" alt="Korvi showing the video title, duration and download choices on YouTube">
+
+If a YouTube link expires or returns HTTP 403, Manager checks for fresh links once. If your transfer had already failed before you updated Korvi, select it and click **Retry**.
+
+Use the buttons only for media you have permission to download. Korvi supports [compatible HTTPS players](docs/GUIDE.md#download-from-a-player), including direct files and some on-demand HLS and DASH playlists. Live broadcasts, DRM, videos requiring sign-in and players without an accessible source are unsupported.
 
 ## Choose what the browser sends
 
-Go to **Settings → Browser** in Korvi. Each of the following options starts off.
+These optional settings work independently of the player buttons. Each starts off.
 
 - **Right-click menu** adds **Download with Korvi** to HTTPS links and media. Check the suggested name before sending it.
 - **Media in this tab** adds a video button at the top of the popup. Click it to inspect the current page.
@@ -74,7 +92,7 @@ In Manager, click **Import links** or press **Ctrl+I**. Paste one HTTPS address 
 
 ## Save a video or export audio
 
-Direct MP4 and WebM files work without extra software. To assemble unencrypted HLS or DASH videos on demand, or to export audio, open **Media → Audio tools → Choose tools**. Select a trusted folder containing both `ffmpeg.exe` and `ffprobe.exe` and verify their hashes. [FFmpeg and FFprobe](https://ffmpeg.org/download.html) are optional and distributed separately.
+For direct MP4 or WebM links, choose **Add download**. To save an unprotected HLS or DASH video or export audio, press **Ctrl+M** in Manager. Korvi [configures the tools during setup](docs/GUIDE.md#automatic-media-setup).
 
 | **Media → Video link** | **Media → Audio tools** |
 | --- | --- |
@@ -82,6 +100,15 @@ Direct MP4 and WebM files work without extra software. To assemble unencrypted H
 | ![Select 1080p video, French audio and Arabic subtitles](docs/manager-video.png) | ![Choose an audio track and preview the export size](docs/manager-audio.png) |
 
 Only save media you have permission to keep. Live broadcasts, encrypted streams and players without a usable source link are unsupported. Gaming mode defers media processing.
+
+<details>
+<summary>Optional · Use your own media tools</summary>
+
+If you prefer your own executables, open **Media → YouTube tools** in Manager. Select the programs and FFmpeg folder you trust, then click **Save tools**. [Check the supported versions](docs/GUIDE.md#automatic-media-setup) before changing the defaults.
+
+![Optional tool selection with example paths for yt-dlp, Node.js and FFmpeg](docs/manager-youtube.png)
+
+</details>
 
 ## Try a small download
 
@@ -142,6 +169,8 @@ The screenshots use fictional examples. Compare the [local transfer and media me
 
 | What you see | What to check |
 | --- | --- |
+| Setup cannot finish downloading media tools | Check your connection and free space, then click **Retry tools**. Setup reuses verified components. |
+| The MP4 and MP3 buttons are missing | [Allow the site](#download-from-a-player), reload the tab and start playback. On an embedded player, check access to the host of the player itself. |
 | The popup cannot find the running manager | Run the installer once for the same Windows account. Starting a development EXE alone leaves the browser integration unregistered. Reload the extension and try **Open Korvi Manager**. |
 | A host asks for verification | Complete the check on the host if you trust it, then choose **Retry**. A deleted file needs a matching mirror. |
 | JDownloader accepted a package but shows no progress | Check **LinkGrabber** and **Downloads**. Local acceptance only confirms receipt. Connect MyJDownloader to track actual transfers. |

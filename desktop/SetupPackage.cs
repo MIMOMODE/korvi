@@ -85,6 +85,18 @@ static class SetupPackage
             File.Exists(Path.Combine(folder,"index.html")) && File.Exists(Path.Combine(root,"bin",Bridge.FirefoxManifest));
     }
 
+    // Silent upgrades refresh any existing browser family. A fresh install
+    // defaults to Chromium. Registration never overrides browser consent.
+    internal static SetupBrowser[] SilentTargets(string root,string? selected){
+        var all=Enum.GetValues<SetupBrowser>();
+        if(selected!=null)return all.Where(t=>t.ToString().Equals(selected,StringComparison.OrdinalIgnoreCase)).ToArray();
+        var existing=all.Where(t=>File.Exists(Path.Combine(root,t.Guide()))).ToList();
+        foreach(var family in new[]{SetupBrowser.Chrome,SetupBrowser.Firefox})
+            if(existing.All(t=>t.Folder()!=family.Folder()) && File.Exists(Path.Combine(root,family.Folder(),"manifest.json")))
+                existing.Add(family);
+        return existing.Count==0?[SetupBrowser.Chrome]:existing.ToArray();
+    }
+
     public static bool Install(SetupBrowser target){
         using var mutex=new Mutex(true,@"Local\"+Bridge.Pipe+".Install",out bool first);
         if(!first)throw new IOException("Another Korvi installer is already running.");

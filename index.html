@@ -40,6 +40,19 @@
         <span data-i18n="captureWarning"></span>
         <button type="button" class="icon" id="captureDismiss" data-aria-label="close"><svg aria-hidden="true"><use href="#cross"/></svg></button>
       </div>
+      <section id="youtubeCard" hidden aria-labelledby="youtubeTitle">
+        <div class="line">
+          <div class="videoLabel" dir="ltr"><svg aria-hidden="true"><use href="#cinemaIcon"/></svg>YouTube <span id="youtubeDuration"></span></div>
+          <button type="button" class="mini" id="youtubeRetry" hidden><svg aria-hidden="true"><use href="#reload"/></svg><span data-i18n="retry"></span></button>
+          <button type="button" class="mini" id="youtubePage" hidden><svg aria-hidden="true"><use href="#plus"/></svg><span data-i18n="pageShow"></span></button>
+        </div>
+        <h2 dir="auto" id="youtubeTitle"></h2>
+        <div id="youtubeChoices">
+          <button type="button" id="youtubeMp4" class="primary"><svg aria-hidden="true"><use href="#get"/></svg><span data-i18n="youtubeMp4"></span></button>
+          <button type="button" id="youtubeMp3"><svg aria-hidden="true"><use href="#get"/></svg><span data-i18n="youtubeMp3"></span></button>
+        </div>
+        <p id="youtubeStatus" role="status"></p>
+      </section>
       <form id="source" novalidate>
         <div class="intro">
           <div><h1 data-i18n="welcome"></h1><p data-i18n="introLine"></p></div>
@@ -192,6 +205,11 @@
       <div id="captureOptions" class="prefPage" hidden>
         <p data-i18n="captureIntro"></p>
         <label class="setting"><span><b data-i18n="captureMenuLabel"></b><small data-i18n="captureMenuHelp"></small></span><input type="checkbox" class="switch" id="captureMenu"></label>
+        <label class="setting"><span><b data-i18n="pageLabel"></b><small data-i18n="pageHelp"></small></span><input type="checkbox" class="switch" id="captureOnPage"></label>
+        <label class="setting" id="pageSiteLine" hidden><span><b data-i18n="pageSite"></b><small dir="ltr" id="pageSiteHost"></small></span><input type="checkbox" class="switch" id="capturePageSite"></label>
+        <div id="pageSites"></div>
+        <p id="pageGranted" data-i18n="pageGranted" hidden></p>
+        <label class="setting"><span><b>YouTube</b><small data-i18n="youtubeHelp"></small></span><input type="checkbox" class="switch" id="captureYouTube"></label>
         <label class="setting"><span><b data-i18n="captureMedia"></b><small data-i18n="captureMediaHelp"></small></span><input type="checkbox" class="switch" id="captureMedia"></label>
         <label class="setting"><span><b data-i18n="captureWatch"></b><small data-i18n="captureWatchHelp"></small></span><input type="checkbox" class="switch" id="captureWatch"></label>
         <div id="captureRules" hidden>

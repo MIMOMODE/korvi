@@ -74,6 +74,10 @@ sealed class Transfer
     public string? TorrentSummary {get;set;}
     public bool Torrent {get;set;}
     [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)] public StreamChoice? StreamChoice {get;set;}
+    [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)] public string? MediaFileFormat {get;set;}
+    [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)] public string? MediaSourceKind {get;set;}
+    [JsonIgnore] public string? YouTubeFormat=>MediaSourceKind=="youtube"?MediaFileFormat:null;
+    [JsonIgnore] public bool UsesMediaTools=>StreamChoice!=null || MediaFileFormat!=null;
     [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingDefault)] public bool Captured {get;set;}
     [JsonIgnore] internal PreparedFile? Prepared;
     [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)] public CaptureIdentity? ExpectedFile {get;set;}

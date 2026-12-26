@@ -5,7 +5,7 @@ namespace Korvi;
 
 static class MediaChecks
 {
-    static async Task<string> Fixture(MediaInstall tools,params string[] args){
+    internal static async Task<string> Fixture(MediaInstall tools,params string[] args){
         var start=new ProcessStartInfo(Path.Combine(tools.Directory,"ffmpeg.exe")){
             UseShellExecute=false,CreateNoWindow=true,RedirectStandardOutput=true,RedirectStandardError=true
         };

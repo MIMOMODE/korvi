@@ -13,7 +13,7 @@ const authorized=[{host:"example.test",action:"default"}];
 const optIn=captureSettings({watch:true,action:"korvi",rules:authorized});
 
 test("all ordinary capture modules start off, with Ask as the initial browser choice",()=>{
-  assert.deepEqual(captureSettings(),{watch:false,menu:false,media:false,action:"ask",rules:[],types:[],min:0});
+  assert.deepEqual(captureSettings(),{watch:false,menu:false,media:false,youtube:true,onPage:false,pageSites:[],action:"ask",rules:[],types:[],min:0});
   assert.equal(candidate(item,captureSettings({watch:"false",action:"korvi"})),undefined);
   assert.equal(candidate(item,captureSettings({watch:true})),undefined);
   assert.equal(candidate(item,captureSettings({watch:true,rules:authorized})).action,"ask");

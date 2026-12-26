@@ -4,11 +4,15 @@
 
 [Download Korvi 1.3](https://github.com/MIMOMODE/korvi/releases/tag/v1.3) · [Release notes and verification](docs/RELEASE-1.3.md) · [Illustrated guide in French](docs/GESTIONNAIRE-FR.md)
 
+If you installed the earlier 1.3 build, [run the updated installer](README.md#install-korvi-on-windows) and reload the extension. Your queue and settings stay in place. The version number is unchanged.
+
+- Korvi Setup downloads, verifies and configures FFmpeg, FFprobe, yt-dlp and a private copy of Node.js for your Windows account. [Silent setup](docs/GUIDE.md#automatic-media-setup) also installs the tools. Browser permissions remain under your control.
+- Enable [MP4 and MP3 buttons](README.md#download-from-a-player) for one site or all HTTPS sites. On YouTube, the popup shows the current video’s title and duration alongside both format choices. Live broadcasts, protected content and videos requiring sign-in are unsupported.
 - Opt in to a link menu, a scan of visible media sources in the current tab and ordinary HTTPS downloads on selected sites. A two-step handoff checks for actual file data and a saved queue entry before cancelling a paused browser transfer.
 - Import pasted links or TXT lists, fix filenames, check headers and choose category folders in Manager. Preview a redacted transfer report before copying it.
-- Save supported unencrypted HLS/DASH videos on demand. Extract a local audio track or convert to MP3, AAC, Opus, FLAC or WAV with separately configured FFmpeg and FFprobe.
+- Save supported unencrypted HLS/DASH videos on demand. Extract a local audio track or convert to MP3, AAC, Opus, FLAC or WAV.
+- Recheck public YouTube links once on HTTP 403 or 410. Resume previously saved bytes only for matching tracks.
 - Share HTTP connection limits across downloads, test lower parallelism on sustained transfers with stable throughput, slow down after host throttling and account for Windows timer rounding in Gaming mode.
-
 - Separate Start menu entries open Manager, Setup or the Zen/Firefox reload guide. A temporary add-on still needs to be loaded each time the browser restarts.
 - Retry transient link failures, identify missing files, report batch refusals by file number and show the schedule or torrent issue in the popup.
 - Summarize failures by batch and space Windows alerts. Split desktop and extension settings by task and validate manual transfers in place.

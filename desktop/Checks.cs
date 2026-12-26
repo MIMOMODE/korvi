@@ -58,11 +58,17 @@ static partial class Checks
         try{
             Directory.CreateDirectory(root);
             await CheckSetup(root);
+            await MediaBootstrapChecks.Run(root,Expect);
             await RecoveryTests(root);
             await LargeBatchTests(root);
             await MediaChecks.Run(root,Expect);
             await StreamingTests(root);
             await CaptureTests(root);
+            await YouTubeCaptureTests(root);
+            await YouTubeToolsChecks.Run(root,Expect);
+            await YouTubeDownloadChecks.Run(root,Expect);
+            await MediaExportChecks.Run(root,Expect);
+            await MediaFileChecks.Run(root,Expect);
             DiagnosticsTests();
             await BudgetTests();
             var fake=new Peer();

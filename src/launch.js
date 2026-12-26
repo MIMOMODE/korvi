@@ -1,3 +1,4 @@
+import {pageMediaWorker} from "./core/page-media.js";
 import {captureWorker} from "./core/capture-worker.js";
 import {createNative,reconcileTransfer} from "./core/native.js";
 import {directReady} from "./core/jdownloader.js";
@@ -26,6 +27,8 @@ const native=createNative(async status=>{
   if(!controller && reconcileTransfer(job,status))await save();
   else if(cached)await chrome.storage.session.set({results});
 });
+const pageMedia=pageMediaWorker(chrome,native);
+void pageMedia.init().catch(()=>{});
 const capture=captureWorker(chrome,native);
 const captureReady=capture.init().catch(()=>{});
 const matches=sites.map(host=>"https://"+host+"/*");
@@ -414,8 +417,12 @@ async function dispatch(action,sender) {
 // message port so closing a popup cannot cancel a job or trigger a second one.
 let queue=Promise.resolve();
 chrome.runtime.onMessage.addListener((action,sender,respond)=>{
+  if(action?.type==="pageMediaInit" || action?.type==="pageMedia"){
+    pageMedia.handle(action,sender).then(respond).catch(()=>{});
+    return true;
+  }
   // A browser pause needs an immediate answer even if a game command is busy.
-  if(["captureInfo","captureAccept","captureMedia"].includes(action?.type)){
+  if(["captureInfo","captureAccept","captureMedia","captureYouTube"].includes(action?.type)){
     captureReady.then(()=>capture.handle(action,sender)).then(
       data=>respond({ok:true,data}),error=>respond({ok:false,detail:error.detail || msg("captureGone")})
     ).catch(()=>{});

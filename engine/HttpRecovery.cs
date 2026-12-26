@@ -24,7 +24,9 @@ sealed partial class Manager
             t.ActiveSource=(first+offset)%t.Sources.Length;
             var options=Settings;
             try{
-                if(t.StreamChoice!=null)await http.FetchStream(t,folder,options.Streams,ct);
+                if(t.YouTubeFormat!=null)await http.DownloadYouTube(t,Path.Combine(folder,t.Name),ct);
+                else if(t.MediaFileFormat!=null)await http.DownloadMediaFile(t,Path.Combine(folder,t.Name),options.Streams,ct);
+                else if(t.StreamChoice!=null)await http.FetchStream(t,folder,options.Streams,ct);
                 else await http.Fetch(t,folder,options.Streams,ct,options.Mode==DownloadMode.FullSpeed);
                 return null;
             }catch(Exception error) when(!ct.IsCancellationRequested &&

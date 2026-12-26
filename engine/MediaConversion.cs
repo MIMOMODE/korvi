@@ -25,7 +25,10 @@ sealed record AudioTrack(int Index,string Codec,string Language,int Channels,int
         SampleRate>0?$"{SampleRate/1000.0:0.###} kHz":"",BitRate>0?$"{Math.Round(BitRate/1000.0)} kb/s":""
     }.Where(s=>s.Length>0));
 }
-sealed record MediaInfo(double Duration,int Videos,int Subtitles,AudioTrack[] Audio);
+sealed record MediaInfo(double Duration,int Videos,int Subtitles,AudioTrack[] Audio)
+{
+    public string? VideoCodec {get;init;}
+}
 static partial class MediaTools
 {
     static readonly SemaphoreSlim Slots=new(1,1);
@@ -57,13 +60,16 @@ static partial class MediaTools
             }
             double duration=root.TryGetProperty("format",out var f)?Length(f):0;
             int video=0,subtitles=0;
+            string? videoCodec=null;
             var tracks=new List<AudioTrack>();
             foreach(var s in root.GetProperty("streams").EnumerateArray()){
                 var codec=Value(s,"codec_name");
                 if(codec.Length==0 || codec.Any(c=>!char.IsAsciiLetterOrDigit(c) && c!='_'))continue;
                 switch(Value(s,"codec_type")){
                     case "video":
-                        if(!s.TryGetProperty("disposition",out var d) || Number(d,"attached_pic")==0)video++;
+                        if(!s.TryGetProperty("disposition",out var d) || Number(d,"attached_pic")==0){
+                            video++;videoCodec??=codec;
+                        }
                         break;
                     case "subtitle":subtitles++;break;
                     case "audio":
@@ -74,7 +80,7 @@ static partial class MediaTools
                         break;
                 }
             }
-            return new(duration,video,subtitles,tracks.ToArray());
+            return new(duration,video,subtitles,tracks.ToArray()){VideoCodec=videoCodec};
         }catch(Exception e) when(e is JsonException or KeyNotFoundException or InvalidOperationException){
             throw new MediaError("No readable streams were found in this file.");
         }

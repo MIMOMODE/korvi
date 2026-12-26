@@ -22,6 +22,8 @@ function fileProblem(key,files,index){
 // Only a definite, explicit refusal makes it safe to clear the submission flag.
 // Never show arbitrary native error fields or include signed URLs in diagnostics.
 function rejection(reply,payload){
+  if(["captureYouTube","captureMediaFile"].includes(payload.type) && reply.reason==="Duplicate")
+    return Object.assign(problem("youtubeDuplicate"),{rejected:true});
   const key=managerIssueKey(reply.reason);
   const files=payload.files || (payload.type==="addBrowserTorrent"?[payload]:null);
   const error=key ? fileProblem(key,files,reply.index) : problem("managerRejected");
@@ -305,10 +307,15 @@ export function createNative(onSync=()=>{}){
     await chrome.storage.local.set({nativePending:true});
     void poll();
   }
+  // An older Manager must never interpret a watch page as a direct video file.
+  async function supports(key){
+    try{return (await send({type:"status"},Date.now()+12000))?.[key]===true;}
+    finally{idle();}
+  }
   // Share the existing serialized port with game transfers. If a request
   // spends its whole lifetime queued it must never take effect afterwards.
   async function capture(payload,timeout=12000){
-    if(!["capture","captureStatus","captureAbort","captureCommit"].includes(payload.type))throw problem("badUrl");
+    if(!["capture","captureYouTube","captureMediaFile","captureStatus","captureAbort","captureCommit"].includes(payload.type))throw problem("badUrl");
     let clock;
     try{
       const result=await Promise.race([send(payload,Date.now()+timeout),
@@ -322,5 +329,6 @@ export function createNative(onSync=()=>{}){
       return result;
     }finally{clearTimeout(clock);idle();}
   }
-  return {poll,submit,post,action,watch,resolveOnline,capture};
+  return {poll,submit,post,action,watch,resolveOnline,capture,
+    supportsYouTube:()=>supports("youTube"),supportsMediaFile:()=>supports("mediaFile")};
 }

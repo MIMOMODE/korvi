@@ -16,7 +16,7 @@ sealed partial class HttpTransfers
     const int MaxParallel=4;
     static SemaphoreSlim StreamHost(Uri url)=>HostSlots[StringComparer.OrdinalIgnoreCase.GetHashCode(url.IdnHost)&15];
 
-    async Task<VodManifest> GetManifest(Uri url,CancellationToken ct){
+    async Task<VodManifest> GetManifest(Uri url,CancellationToken ct,bool allowAudioOnly=false){
         var host=StreamHost(url);
         await host.WaitAsync(ct);
         try{
@@ -26,7 +26,7 @@ sealed partial class HttpTransfers
                 if(reply.StatusCode!=HttpStatusCode.OK || reply.Content.Headers.ContentLength>VodManifest.MaxBytes)
                     throw VodManifest.Invalid();
                 var bytes=await ReadBounded(reply,VodManifest.MaxBytes,ct);
-                return new(reply.RequestMessage?.RequestUri??url,bytes);
+                return new(reply.RequestMessage?.RequestUri??url,bytes,allowAudioOnly);
             }catch(IOException e){throw new HttpRequestException("Cannot read stream manifest",e);}
             finally{StreamSlots.Release();}
         }finally{host.Release();}
@@ -91,17 +91,17 @@ sealed partial class HttpTransfers
         }finally{ArrayPool<byte>.Shared.Return(rented);}
     }
 
-    async Task GetPart(Transfer job,VodManifest.Part part,string path,long limit,CancellationToken ct){
+    async Task GetPart(Transfer job,VodManifest.Part part,string path,long limit,CancellationToken ct,long? contiguousLength){
         var host=StreamHost(part.Url);
         await host.WaitAsync(ct);
         try{
             await StreamSlots.WaitAsync(ct);
             Interlocked.Increment(ref job.Streams);
             try{
-                using var res=await Get(part.Url,part.Start,part.End,ct);
+                using var res=await Get(part.Url,part.Start,part.End,ct,redirectAllowed:contiguousLength!=null?YouTubePlan.IsPlayback:null);
                 long? expected=res.Content.Headers.ContentLength;
                 if(part.Start is long first && part.End is long last){
-                    CheckRange(res,first,last,null);
+                    CheckRange(res,first,last,contiguousLength);
                     expected=checked(last-first+1);
                 }else if(res.StatusCode!=HttpStatusCode.OK)throw VodManifest.Invalid();
                 if(expected>limit)throw VodManifest.Unsupported();
@@ -177,7 +177,7 @@ sealed partial class HttpTransfers
         if(extension=="webm" && first && !header.StartsWith((ReadOnlySpan<byte>)[0x1a,0x45,0xdf,0xa3]))throw VodManifest.Invalid();
     }
 
-    static async Task AppendPart(string path,string extension,FileStream target,IncrementalHash hash,CancellationToken ct){
+    static async Task AppendPart(string path,string extension,FileStream target,IncrementalHash hash,CancellationToken ct,bool contiguous){
         using var source=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.Read,65536,true);
         if(extension is "vtt" or "srt"){
             using var reader=new StreamReader(source,new UTF8Encoding(false,true));
@@ -210,7 +210,9 @@ sealed partial class HttpTransfers
             while(source.Position<source.Length){
                 int n=(int)Math.Min(buffer.Length,source.Length-source.Position);
                 await source.ReadExactlyAsync(buffer.AsMemory(0,n),ct);
-                if(first){InspectBytes(extension,buffer.AsSpan(0,n),target.Length==0);first=false;}
+                // Direct files are split on byte boundaries, not media box boundaries.
+                if(first && (!contiguous || target.Length==0))InspectBytes(extension,buffer.AsSpan(0,n),target.Length==0);
+                first=false;
                 await target.WriteAsync(buffer.AsMemory(0,n),ct);
                 hash.AppendData(buffer,0,n);
             }
@@ -218,7 +220,7 @@ sealed partial class HttpTransfers
     }
 
     async Task AssembleTrack(Transfer job,string dir,string path,StreamSave checkpoint,int index,VodManifest.Track track,
-        int parallel,string journal,CancellationToken ct){
+        int parallel,string journal,CancellationToken ct,long? contiguousLength=null){
         var saved=checkpoint.Tracks[index];
         if(saved==null || saved.Count<0 || saved.Count>track.Parts.Length || saved.Bytes<0 ||
             (saved.Count==0)!=(saved.Bytes==0))throw new InvalidDataException("Stream checkpoint damaged");
@@ -235,7 +237,7 @@ sealed partial class HttpTransfers
             var paths=Enumerable.Range(0,count).Select(i=>Path.Combine(dir,"pending-"+i)).ToArray();
             foreach(var pending in paths)DropVodFile(pending);
             job.Detail=$"Track {index+1} · {offset} of {track.Parts.Length} segments";
-            var window=paths.Select((p,n)=>GetPart(job,track.Parts[offset+n],p,limit,ct)).ToArray();
+            var window=paths.Select((p,n)=>GetPart(job,track.Parts[offset+n],p,limit,ct,contiguousLength)).ToArray();
             try{
                 try{await Task.WhenAll(window);}
                 catch when(!ct.IsCancellationRequested){
@@ -244,12 +246,52 @@ sealed partial class HttpTransfers
                     if(delay!=null)throw delay;
                     throw;
                 }
-                foreach(var pending in paths)await AppendPart(pending,track.Extension,output,hash,ct);
+                foreach(var pending in paths)await AppendPart(pending,track.Extension,output,hash,ct,contiguousLength!=null);
                 output.Flush(true);
                 checkpoint.Tracks[index]=new(offset+count,output.Length,Convert.ToHexString(hash.GetCurrentHash()));
                 SaveStream(journal,checkpoint);
             }finally{foreach(var pending in paths)DropVodFile(pending);}
         }
+    }
+
+    static async Task<StreamSave?> ReadCheckpoint(string journal,CancellationToken ct){
+        StreamSave? saved=null;
+        if(VodFile(journal)){
+            if(new FileInfo(journal).Length>4096)throw VodManifest.Invalid();
+            try{saved=JsonSerializer.Deserialize<StreamSave>(await File.ReadAllBytesAsync(journal,ct));}
+            catch(JsonException){throw new InvalidDataException("Stream checkpoint damaged");}
+            if(saved?.Tracks==null || saved.Tracks.Length!=3 || saved.Tracks.Any(p=>p==null))
+                throw new InvalidDataException("Stream checkpoint damaged");
+        }
+        return saved;
+    }
+
+    static async Task<bool> ExistingOutput(Transfer job,string output,StreamSave? saved,CancellationToken ct){
+        if(VodFile(output)){
+            var expected=job.Hash??saved?.Output;
+            if(job.Sha256!=null && !StringComparer.OrdinalIgnoreCase.Equals(expected,job.Sha256))
+                throw new InvalidDataException("SHA-256 mismatch");
+            if(expected==null || !await VerifyFile(output,expected,ct))throw new InvalidDataException("Destination already exists");
+            Guard.Mark(output);
+            job.Hash=expected;job.Bytes=job.Size=new FileInfo(output).Length;
+            return true;
+        }
+        return false;
+    }
+
+    static async Task PublishStream(Transfer job,string output,string staging,string journal,StreamSave saved,CancellationToken ct){
+        using(var completed=File.OpenRead(staging)){
+            string digest=Convert.ToHexString(await SHA256.HashDataAsync(completed,ct));
+            if(job.Sha256!=null && !StringComparer.OrdinalIgnoreCase.Equals(digest,job.Sha256))
+                throw new InvalidDataException("SHA-256 mismatch");
+            job.Hash=digest;
+            job.Size=job.Bytes=completed.Length;
+        }
+        ct.ThrowIfCancellationRequested();
+        Guard.Mark(staging);
+        SaveStream(journal,saved with {Output=job.Hash});
+        ct.ThrowIfCancellationRequested();
+        File.Move(staging,output,false);
     }
 
     internal async Task FetchStream(Transfer job,string folder,int streams,CancellationToken ct){
@@ -260,23 +302,8 @@ sealed partial class HttpTransfers
         var dir=StreamFolder(job,folder);
         Guard.SafeDirectory(dir);
         var journal=Path.Combine(dir,"resume.json");
-        StreamSave? saved=null;
-        if(VodFile(journal)){
-            if(new FileInfo(journal).Length>4096)throw VodManifest.Invalid();
-            try{saved=JsonSerializer.Deserialize<StreamSave>(await File.ReadAllBytesAsync(journal,ct));}
-            catch(JsonException){throw new InvalidDataException("Stream checkpoint damaged");}
-            if(saved?.Tracks==null || saved.Tracks.Length!=3 || saved.Tracks.Any(p=>p==null))
-                throw new InvalidDataException("Stream checkpoint damaged");
-        }
-        if(VodFile(output)){
-            var expected=job.Hash??saved?.Output;
-            if(job.Sha256!=null && !StringComparer.OrdinalIgnoreCase.Equals(expected,job.Sha256))
-                throw new InvalidDataException("SHA-256 mismatch");
-            if(expected==null || !await VerifyFile(output,expected,ct))throw new InvalidDataException("Destination already exists");
-            Guard.Mark(output);
-            job.Hash=expected;job.Bytes=job.Size=new FileInfo(output).Length;
-            DeleteStreamFiles(job,folder);return;
-        }
+        var saved=await ReadCheckpoint(journal,ct);
+        if(await ExistingOutput(job,output,saved,ct)){DeleteStreamFiles(job,folder);return;}
         job.State="Metadata";job.Detail="Reading video manifest";
         var manifest=await GetManifest(Guard.Web(job.Sources[0]),ct);
         var plan=await manifest.Select(job.StreamChoice,url=>GetManifest(url,ct));
@@ -306,18 +333,7 @@ sealed partial class HttpTransfers
             job.State="Checking";job.Detail="Combining media tracks";job.Speed=0;
             await MediaTools.MuxAsync(inputs[0]!,inputs[1],inputs[2],staging,ct,
                 p=>job.Detail=$"Combining media tracks · {p:P0}",plan.AudioLanguage,plan.SubtitleLanguage);
-            using(var completed=File.OpenRead(staging)){
-                string digest=Convert.ToHexString(await SHA256.HashDataAsync(completed,ct));
-                if(job.Sha256!=null && !StringComparer.OrdinalIgnoreCase.Equals(digest,job.Sha256))
-                    throw new InvalidDataException("SHA-256 mismatch");
-                job.Hash=digest;
-                job.Size=job.Bytes=completed.Length;
-            }
-            ct.ThrowIfCancellationRequested();
-            Guard.Mark(staging);
-            SaveStream(journal,saved with {Output=job.Hash});
-            ct.ThrowIfCancellationRequested();
-            File.Move(staging,output,false);
+            await PublishStream(job,output,staging,journal,saved,ct);
         }catch{
             job.Bytes=saved.Tracks.Sum(t=>t.Bytes);
             throw;

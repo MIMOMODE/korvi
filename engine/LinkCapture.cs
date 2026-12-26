@@ -102,7 +102,8 @@ sealed partial class Manager
             throw new InvalidDataException("Invalid batch");
         if(request.Source.Any(char.IsControl) || request.Source.Contains('|'))throw new InvalidDataException("Only public HTTPS links are accepted");
         var uri=Guard.Web(request.Source);
-        bool stream=FileCategories.IsStream(request.Source,request.Media);
+        var export=MediaExport.From(request);
+        bool stream=export==null && FileCategories.IsStream(request.Source,request.Media);
         var name=string.IsNullOrWhiteSpace(request.Name)?FileCategories.FileFrom(uri):request.Name;
         if(!stream && name!=null){
             Guard.Payload(name);
@@ -115,7 +116,7 @@ sealed partial class Manager
                 // A UUID is a receipt for one particular transfer, not a bearer token
                 // that can turn a different file into an apparent success.
                 var prior=state.Items.FirstOrDefault(t=>t.Batch==request.Batch);
-                if(prior!=null ? !prior.Sources.Contains(request.Source) ||
+                if(prior!=null ? !prior.Sources.Contains(request.Source) || prior.MediaSourceKind!=export?.Kind || prior.MediaFileFormat!=export?.Format ||
                         (name!=null && !stream && name!=prior.Name) ||
                         (prior.ExpectedFile!=null && request.Size is >0 && request.Size!=prior.ExpectedFile.Length)
                     : (tickets.GetValueOrDefault(request.Batch)?.Input??reviews.GetValueOrDefault(request.Batch))!=request)
@@ -123,8 +124,10 @@ sealed partial class Manager
                 return status;
             }
             if(Closing || state.Items.Count>=8000)throw new InvalidDataException("Remove completed transfers first");
-            if(state.Items.Any(t=>t.Batch==request.Batch || t.State!="Cancelled" && t.Sources.Contains(request.Source)) ||
-               reviews.Values.Any(t=>t.Source==request.Source) || tickets.Values.Any(t=>!t.Aborted && t.Input.Source==request.Source))
+            bool SameRequest(CaptureRequest other)=>other.Source==request.Source && MediaExport.From(other)?.Format==export?.Format;
+            if(state.Items.Any(t=>t.Batch==request.Batch ||
+                    t.State!="Cancelled" && t.MediaFileFormat==export?.Format && t.Sources.Contains(request.Source)) ||
+               reviews.Values.Any(SameRequest) || tickets.Values.Any(t=>!t.Aborted && SameRequest(t.Input)))
                 throw new InvalidDataException("Duplicate capture");
             if(request.Provisional){
                 if(stream || name==null || !CanAcceptCapture() || tickets.Count>=12 ||
@@ -135,15 +138,27 @@ sealed partial class Manager
                 _=Task.Run(()=>PrepareTicket(ticket));
                 return new(request.Batch,"pending");
             }
-            if(stream || name==null){
-                if(ReviewCapture==null || reviews.Count>=5)throw new InvalidDataException("Missing filename");
+            if(stream || name==null || export is {Ready:false}){
+                if(ReviewCapture==null || reviews.Count>=5)
+                    throw new InvalidDataException(export==null?"Missing filename":"Invalid batch");
                 reviews.Add(request.Batch,request);
                 try{ReviewCapture(request);}catch{reviews.Remove(request.Batch);throw;}
                 return new(request.Batch,"review");
             }
             AddLinks(request.Batch,Path.GetFileNameWithoutExtension(name),[new(name,[request.Source])],
-                FileCategories.For(name),true);
+                FileCategories.For(name),true,export:export);
             return new(request.Batch,"committed");
+        }
+    }
+
+    // Only a matching request still waiting for local tool approval may be committed.
+    internal void FinishMediaReview(CaptureRequest request){
+        lock(gate){
+            if(reviews.GetValueOrDefault(request.Batch)!=request || MediaExport.From(request) is not {Ready:true} export)throw new InvalidDataException("Invalid batch");
+            var name=request.Name!;
+            AddLinks(request.Batch,Path.GetFileNameWithoutExtension(name),[new(name,[request.Source])],
+                FileCategories.For(name),true,export:export);
+            reviews.Remove(request.Batch);
         }
     }
 
@@ -200,9 +215,11 @@ sealed partial class Manager
 
     // UI and capture paths supply a category key, never a destination path from a browser.
     internal void AddLinks(string batch,string title,Input[] files,string category,bool captured=false,
-        StreamChoice? choice=null,PreparedFile? prepared=null){
+        StreamChoice? choice=null,PreparedFile? prepared=null,MediaExport? export=null){
         if(!Guid.TryParseExact(batch,"D",out _) || files.Length is <1 or >3000 || title.Length>350 ||
             !FileCategories.Known(category) || choice!=null && files.Length!=1)
+            throw new InvalidDataException("Invalid batch");
+        if(export!=null && (!captured || choice!=null || prepared!=null || files.Length!=1))
             throw new InvalidDataException("Invalid batch");
         if(string.IsNullOrWhiteSpace(title))title=category;
         var names=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -214,11 +231,12 @@ sealed partial class Manager
             if(!names.Add(input.Name))throw new InvalidDataException("Duplicate filename");
             if(!urls.Add(input.Sources[0]))throw new InvalidDataException("Duplicate capture");
             var row=Validate(input,batch,title);
-            row.Captured=captured;row.StreamChoice=choice;row.Prepared=prepared;row.ExpectedFile=prepared?.Identity;
+            row.Captured=captured;row.StreamChoice=choice;row.MediaSourceKind=export?.Kind;row.MediaFileFormat=export?.Format;
+            row.Prepared=prepared;row.ExpectedFile=prepared?.Identity;
             return row;
         }).ToArray();
         lock(gate){
-            if(state.Items.Any(i=>i.Batch==batch || captured && i.State!="Cancelled" && i.Sources.Any(urls.Contains)))
+            if(state.Items.Any(i=>i.Batch==batch || captured && i.State!="Cancelled" && i.MediaFileFormat==export?.Format && i.Sources.Any(urls.Contains)))
                 throw new InvalidDataException("Duplicate capture");
             if(state.Items.Count+added.Length>8000)throw new InvalidDataException("Remove completed transfers first");
             if(Closing)throw new InvalidOperationException("Closing");

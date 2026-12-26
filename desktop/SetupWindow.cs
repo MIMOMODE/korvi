@@ -7,26 +7,30 @@ internal sealed class SetupWindow:Form
 {
     readonly Action<SetupBrowser> install;
     readonly Func<SetupBrowser,CancellationToken,Task<bool>> open;
+    readonly Func<IProgress<string>,CancellationToken,Task>? bootstrap;
     readonly CancellationTokenSource closing=new();
     readonly List<Control> welcome=[],guide=[];
-    readonly ActionButton confirm,cancel,copy,launch,done;
+    readonly ActionButton confirm,cancel,copy,launch,done,retryTools;
     readonly ActionButton? existingManager;
     readonly TextBox path;
     readonly string root;
     readonly ComboBox browser;
     readonly Label status,summary,description,heading,note;
+    readonly Label browserCaption,location,folder,toolStatus,installedLabel;
+    readonly ProgressBar toolProgress;
     readonly Label[] steps;
     readonly System.Windows.Forms.Timer copied=new(){Interval=2200};
-    bool installing,opening,menuAvailable=true;
+    bool installing,preparingTools,opening,menuAvailable=true;
     public bool Installed {get;private set;}
     SetupBrowser selected;
     int Px(int value)=>(int)Math.Round(value*DeviceDpi/96f);
 
     internal SetupWindow(SetupBrowser? reload=null)
-        :this(Bridge.Root,null,(target,ct)=>BrowserSetup.Open(target,Bridge.Root,ct),reload){}
+        :this(Bridge.Root,null,(target,ct)=>BrowserSetup.Open(target,Bridge.Root,ct),reload,MediaBootstrap.EnsureAsync){}
     internal SetupWindow(string root,Action<SetupBrowser>? install,Func<SetupBrowser,CancellationToken,Task<bool>> open,
-            SetupBrowser? reload=null){
+            SetupBrowser? reload=null,Func<IProgress<string>,CancellationToken,Task>? bootstrap=null){
         this.root=root;this.install=install??(target=>menuAvailable=SetupPackage.Install(target));this.open=open;
+        this.bootstrap=bootstrap;
         Text="Korvi Setup";
         AutoScaleMode=AutoScaleMode.None;FormBorderStyle=FormBorderStyle.FixedDialog;
         StartPosition=FormStartPosition.CenterScreen;MaximizeBox=false;
@@ -41,11 +45,11 @@ internal sealed class SetupWindow:Form
         T(welcome,reload!=null?"Restore missing browser files here. Keep your Korvi folder in AppData.":
             installed?"Add a browser or update Korvi. Your downloads and settings stay in place.":
             "One setup for your Windows account. No administrator access needed.",29,115,505,22,14,Soft);
-        T(welcome,"Korvi Manager",82,158,421,26,16,Paper,true);
-        T(welcome,"Open Korvi Manager from Start to manage downloads.",82,184,424,22,14,Soft);
+        T(welcome,"Korvi Manager and media tools",82,158,421,26,16,Paper,true);
+        T(welcome,"Setup downloads and verifies the MP4 and MP3 tools.",82,184,424,22,14,Soft);
         summary=T(welcome,"",82,229,427,26,16,Paper,true);
         description=T(welcome,"",82,255,437,23,14,Soft);
-        T(welcome,"Browser",29,306,160,34,16,Paper,true);
+        browserCaption=T(welcome,"Browser",29,306,160,34,16,Paper,true);
         browser=new ComboBox{
             DropDownStyle=ComboBoxStyle.DropDownList,FlatStyle=FlatStyle.Flat,
             DrawMode=DrawMode.OwnerDrawFixed,ItemHeight=Px(29),Font=Face(Px(15),true),
@@ -63,8 +67,15 @@ internal sealed class SetupWindow:Form
             e.DrawFocusRectangle();
         };
         Place(welcome,browser,207,304,320,36);
-        T(welcome,"Install location",29,363,480,22,13,Soft,true);
-        T(welcome,root,29,388,498,24,14,Paper);
+        location=T(welcome,"Install location",29,363,480,22,13,Soft,true);
+        folder=T(welcome,root,29,388,498,24,14,Paper);
+        toolStatus=T(null,"",29,354,498,53,14,Lilac);
+        toolStatus.Visible=false;
+        toolStatus.AccessibleRole=AccessibleRole.StatusBar;
+        toolProgress=new ProgressBar{Visible=false,AccessibleName="Media setup",Style=ProgressBarStyle.Marquee,MarqueeAnimationSpeed=24};
+        Place(null,toolProgress,29,415,498,5);
+        retryTools=B(null,"Retry tools","down",RetryTools,394,480,135,true);
+        retryTools.Visible=false;
         cancel=B(welcome,"Cancel","",Close,27,454,104);
         confirm=B(welcome,"","down",InstallNow,282,454,247,true);
         if(installed){
@@ -74,7 +85,7 @@ internal sealed class SetupWindow:Form
         confirm.TabIndex=1;cancel.TabIndex=3;
         AcceptButton=confirm;CancelButton=cancel;
 
-        T(guide,"Manager installed",336,24,192,28,14,Mint,true,ContentAlignment.MiddleRight);
+        installedLabel=T(guide,"Manager installed",262,24,266,28,14,Mint,true,ContentAlignment.MiddleRight);
         heading=T(guide,"",28,76,492,40,27,Paper,true);
         T(guide,"1",34,131,27,27,14,Lilac,true,ContentAlignment.MiddleCenter);
         T(guide,"2",34,173,27,27,14,Lilac,true,ContentAlignment.MiddleCenter);
@@ -134,7 +145,7 @@ internal sealed class SetupWindow:Form
         Place(group,label,x,y,width,height);
         return label;
     }
-    ActionButton B(List<Control> group,string text,string glyph,Action click,int x,int y,int w,bool primary=false){
+    ActionButton B(List<Control>? group,string text,string glyph,Action click,int x,int y,int w,bool primary=false){
         var button=new ActionButton(text,glyph,click,primary);
         Place(group,button,x,y,w,42);
         return button;
@@ -165,15 +176,83 @@ internal sealed class SetupWindow:Form
         try{
             var target=selected;
             await Task.Run(()=>install(target));
+            if(IsDisposed || Disposing)return;
+            // The Manager and extension are committed. Do not repeat installation
+            // or registration if an optional media download needs to be retried.
+            UseWaitCursor=false;
+            cancel.Enabled=true;
+            location.Visible=folder.Visible=browser.Visible=false;
+            browserCaption.Width=Px(498);
+            browserCaption.Text=$"Setting up media for {target}";
+            confirm.Text="Setting up media…";
+            var failure=await PrepareMedia();
+            if(IsDisposed || Disposing || closing.IsCancellationRequested)return;
             ShowGuide();
+            MediaResult(failure);
         }catch(Exception ex){
+            if(IsDisposed || Disposing)return;
+            location.Visible=folder.Visible=browser.Visible=true;
+            browserCaption.Text="Browser";browserCaption.Width=Px(160);
             MessageBox.Show(this,Program.ErrorText(ex,"Korvi setup could not finish. Please retry."),"Korvi Setup",MessageBoxButtons.OK,MessageBoxIcon.Warning);
             confirm.Text=confirm.AccessibleName="Try again";cancel.Enabled=confirm.Enabled=browser.Enabled=true;
         }finally{
-            installing=false;UseWaitCursor=false;
-            if(existingManager!=null)existingManager.Enabled=true;
+            installing=false;
+            if(!IsDisposed && !Disposing){
+                UseWaitCursor=false;
+                if(existingManager!=null)existingManager.Enabled=true;
+                if(closing.IsCancellationRequested)Close();
+            }
         }
         if(Installed)OpenBrowser();
+    }
+
+    async Task<string?> PrepareMedia(){
+        if(bootstrap==null)return null;
+        preparingTools=true;
+        var ct=closing.Token;
+        toolStatus.ForeColor=Lilac;
+        toolStatus.Text="Checking the media tools…";
+        toolStatus.Visible=toolProgress.Visible=true;
+        retryTools.Enabled=false;
+        var progress=new Progress<string>(message=>{
+            if(preparingTools && !ct.IsCancellationRequested && !IsDisposed && !Disposing)
+                toolStatus.Text=message;
+        });
+        try{
+            await Task.Run(()=>bootstrap(progress,ct),ct);
+            return null;
+        }catch(OperationCanceledException) when(ct.IsCancellationRequested){
+            return null;
+        }catch(Exception ex) when(ex is not OutOfMemoryException){
+            return ex is MediaError && !string.IsNullOrWhiteSpace(ex.Message)?ex.Message:
+                "Media setup failed. Check your connection and free disk space, then retry.";
+        }finally{
+            preparingTools=false;
+            if(!IsDisposed && !Disposing)toolProgress.Visible=false;
+        }
+    }
+
+    void MediaResult(string? failure){
+        if(failure==null){
+            toolStatus.Visible=retryTools.Visible=false;
+            if(bootstrap!=null)installedLabel.Text="Manager and media tools ready";
+            ClientSize=new(Px(556),Px(478));
+            return;
+        }
+        ClientSize=new(Px(556),Px(556));
+        toolStatus.SetBounds(Px(29),Px(463),Px(351),Px(72));
+        toolProgress.Top=Px(536);
+        toolStatus.Text=failure;
+        toolStatus.ForeColor=Gold;
+        retryTools.Enabled=retryTools.Visible=true;
+    }
+
+    async void RetryTools(){
+        if(!Installed || preparingTools || closing.IsCancellationRequested)return;
+        var failure=await PrepareMedia();
+        if(IsDisposed || Disposing)return;
+        if(closing.IsCancellationRequested){Close();return;}
+        MediaResult(failure);
     }
 
     void ShowGuide(){
@@ -233,7 +312,14 @@ internal sealed class SetupWindow:Form
         Process.Start(new ProcessStartInfo(Path.Combine(root,selected.Folder())){UseShellExecute=true})?.Dispose();
     }
     protected override void OnFormClosing(FormClosingEventArgs e){
-        if(installing && e.CloseReason==CloseReason.UserClosing)e.Cancel=true;
+        if((installing || preparingTools) && e.CloseReason==CloseReason.UserClosing){
+            e.Cancel=true;
+            if(preparingTools){
+                cancel.Enabled=done.Enabled=false;
+                toolStatus.Text="Stopping media setup…";
+                closing.Cancel();
+            }
+        }
         base.OnFormClosing(e);
     }
     protected override void Dispose(bool disposing){

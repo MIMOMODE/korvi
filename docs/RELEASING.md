@@ -4,7 +4,7 @@ Use Windows x64, Node.js 22.15+, PowerShell 7 and the .NET 10 SDK. The 1.3 relea
 
 ## Verify the paired builds
 
-Korvi 1.3 includes opt-in host rules and a new native capture protocol. Test the paired browser and Manager builds together. Use the [Windows and browser checks](TESTING.md#13-release-checks) with real media fixtures. Keep unsigned builds separate from signed public assets. FFmpeg and FFprobe remain external and should never enter the installer or browser archives. A permanent Firefox or Zen package still requires Mozilla signing and separate upgrade testing.
+Korvi 1.3 includes opt-in host rules and a new native capture protocol. Test the paired browser and Manager builds together. Use the [Windows and browser checks](TESTING.md#13-release-checks) with real media fixtures. Keep unsigned builds separate from signed public assets. Setup downloads FFmpeg, FFprobe, yt-dlp and Node.js separately. Keep these executables out of the installer and browser archives. Verify the pinned sizes and digests in `engine/MediaBootstrap.cs` against the upstream packages before changing tool versions. Test a clean online setup, a repeat installation offline and a failed download. A permanent Firefox or Zen package still requires Mozilla signing and separate upgrade testing.
 
 ## Build from a clean checkout
 

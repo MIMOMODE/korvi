@@ -60,7 +60,7 @@ sealed partial class HttpTransfers : IDisposable
     }
     public void Dispose()=>client.Dispose();
 
-    async Task<HttpResponseMessage> Get(Uri uri,long? from,long? to,CancellationToken ct,bool allowRedirects=true){
+    async Task<HttpResponseMessage> Get(Uri uri,long? from,long? to,CancellationToken ct,bool allowRedirects=true,Func<Uri,bool>? redirectAllowed=null){
         for(int i=0;i<6;i++){
             using var request=new HttpRequestMessage(HttpMethod.Get,Guard.Web(uri.AbsoluteUri));
             if(from.HasValue) request.Headers.Range=new RangeHeaderValue(from,to);
@@ -73,6 +73,7 @@ sealed partial class HttpTransfers : IDisposable
                 response.Dispose();
                 if(!allowRedirects)throw new InvalidDataException("Unexpected torrent redirect");
                 uri=new Uri(uri,redirect);
+                if(redirectAllowed!=null && !redirectAllowed(uri))throw new InvalidDataException("Unexpected mirror");
                 continue;
             }
             try {
@@ -132,15 +133,21 @@ sealed partial class HttpTransfers : IDisposable
     static int Parts(long size,int maxStreams)=>
         maxStreams==1 || size<=FirstBlock ? 1 : (int)Math.Clamp(size/FirstBlock,2,maxStreams);
 
-    public async Task Fetch(Transfer item,string dir,int streams,CancellationToken ct,bool fullSpeed=false){
+    public Task Fetch(Transfer item,string dir,int streams,CancellationToken ct,bool fullSpeed=false)=>
+        FetchSource(item,dir,streams,ct,fullSpeed,false);
+
+    // Media conversion keeps the source in its private staging directory.
+    // Its checksum and the user's final output checksum are different.
+    async Task<string> FetchSource(Transfer item,string dir,int streams,CancellationToken ct,bool fullSpeed,bool forExport){
         var source=Guard.Web(item.Sources[item.ActiveSource]);
-        var output=Path.Combine(dir,item.Name);
+        var output=Path.Combine(dir,forExport?"source.bin":item.Name);
+        var expectedHash=forExport?null:item.Sha256;
         var part=Path.Combine(dir,".fg-"+item.Id);
         string Chunk(int i)=>part+"."+i;
         if(File.Exists(output)){
-            if(item.Hash==null || !await VerifyFile(output,item.Hash,ct)) throw new InvalidDataException("Destination already exists");
+            if(forExport || item.Hash==null || !await VerifyFile(output,item.Hash,ct)) throw new InvalidDataException("Destination already exists");
             Guard.Mark(output);
-            return;
+            return item.Hash;
         }
         item.State="Connecting";
         bool checkSaved=item.PartCount is >=1 and <=16 && item.Size>0 && item.Validator!=null;
@@ -157,7 +164,7 @@ sealed partial class HttpTransfers : IDisposable
         if(item.ExpectedFile is {} expected && (expected.Length>0 && total!=expected.Length ||
            expected.Tag!=null && expected.Tag!=tag || expected.Name!=HeaderName(first)))
             throw new InvalidDataException("The remote file changed");
-        var validator=item.Sha256 ?? (tag==null?null:source.Host+"|"+tag);
+        var validator=expectedHash ?? (tag==null?null:source.Host+"|"+tag);
         bool resume=checkSaved && ranges && item.Validator==validator && total==item.Size;
         bool useFirst=!ranges || !checkSaved;
         int count=resume ? item.PartCount : ranges ? Parts(total,streams) : 1;
@@ -324,16 +331,17 @@ sealed partial class HttpTransfers : IDisposable
         }
         string digest=Convert.ToHexStringLower(hash.GetHashAndReset());
         if(direct)RangeFile.ClearMap(joined);
-        if(item.Sha256!=null && !StringComparer.OrdinalIgnoreCase.Equals(digest,item.Sha256)){
+        if(expectedHash!=null && !StringComparer.OrdinalIgnoreCase.Equals(digest,expectedHash)){
             item.Validator=null;File.Delete(joined);
             throw new InvalidDataException("SHA-256 mismatch");
         }
-        item.Hash=digest;
+        if(!forExport)item.Hash=digest;
         Guard.Mark(joined);
         ct.ThrowIfCancellationRequested();
         File.Move(joined,output);
         if(count>1 && !direct)for(int i=0;i<count;i++)File.Delete(Chunk(i));
         if(sample!=null && rate()==0)sample.Completed=true;
+        return digest;
     }
     public static void CheckContent(ReadOnlySpan<byte> bytes){
         if(bytes.StartsWith(Encoding.UTF8.Preamble))bytes=bytes[Encoding.UTF8.Preamble.Length..];
