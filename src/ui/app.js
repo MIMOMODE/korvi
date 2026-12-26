@@ -1,3 +1,4 @@
+import {bindCapture,capturePrompt} from "./capture.js";
 import {bindManager,managerView} from "./manager.js";
 import {fileHost} from "../core/browser-torrent.js";
 import {gameURL,articleURL} from "../core/sources.js";
@@ -5,10 +6,10 @@ import {companion,bindCompanion} from "./companion.js";
 import {t,language,localize,preference} from "../core/i18n.js";
 import {sourceURL,mirrorURL} from "../core/links.js";
 import {active,packCodes,chosen,autoTorrents} from "../core/preferences.js";
-import {outputLink,exportText} from "../core/jdownloader.js";
+import {directReady,outputLink,exportText} from "../core/jdownloader.js";
 import {importDataNodes} from "../core/datanodes.js";
 import {setupUpdates} from "./update.js";
-import {label,translate,renderActions,renderFiles,renderHistory,selected} from "./files.js";
+import {label,translate,renderActions,renderFiles,renderHistory,selected,pendingSummary} from "./files.js";
 
 const $=id=>document.getElementById(id);
 const system=matchMedia("(prefers-color-scheme: dark)");
@@ -30,7 +31,19 @@ async function command(type,data={}) {
   } catch {feedback(t("storageError"),true);}
 }
 
+function preferencePage(key) {
+  const tab=$(key);
+  for(const button of document.querySelectorAll(".prefNav button")){
+    const active=button===tab;
+    button.setAttribute("aria-pressed",String(active));
+    $(button.getAttribute("aria-controls")).hidden=!active;
+  }
+  $("settings").scrollTop=0;
+  if(key!=="transferPrefs")$("password").value="";
+}
+
 function showPanel(next) {
+  if(next==="settings")preferencePage("transferPrefs");
   const tabs=[...document.querySelectorAll("[data-panel]")];
   const index=name=>tabs.findIndex(tab=>tab.dataset.panel===name);
   const direction=(index(next)-index(panel))*(language==="ar"?-1:1);
@@ -116,7 +129,7 @@ function render() {
   $("actions").hidden=true;
   $("updateCheck").disabled=busy;
   $("recover").hidden=!job?.items.length || busy;
-  $("overrides").hidden=busy || (job && !job.items.some(i=>i.checked && !i.direct));
+  $("overrides").hidden=busy || (job && !job.items.some(i=>i.checked && !directReady(i)));
   $("clear").hidden=!$("address").value;
   if(panel==="history") renderHistory(recent,job,language);
   if($("jdDialog").open && job?.phase!=="jdWait") $("jdDialog").close();
@@ -124,7 +137,7 @@ function render() {
   managerView(settings,job);
   if(!job) return;
   const list=chosen(job);
-  const ready=list.filter(i=>i.direct);
+  const ready=list.filter(directReady);
   const pending=list.length-ready.length;
   const phase=$("phase");
   phase.dataset.state=job.phase;
@@ -157,7 +170,11 @@ function render() {
   if (job.problem) warnings.push(translate(job.problem));
   if (job.mirrorProblem) warnings.push(translate(job.mirrorProblem));
   if (job.phase==="jdUnknown" && !job.problem) warnings.push(t("jdUnknown"));
+  if(!busy && pending && !job.attachmentName && job.phase!=="sent" && job.problem?.key!=="firstMissing"){
+    warnings.push(pendingSummary(list,job.deferredReason));
+  }
   $("warning").textContent=warnings.join(" ");
+  $("issues").hidden=busy || !pending || !!job.attachmentName;
   const blocked=list.find(i=>!i.direct && i.state==="blocked");
   $("verify").hidden=!!job.attachmentName || busy || (job.items.length>0 && !blocked);
   $("verify").querySelector("span").textContent=blocked ? t("open","FuckingFast") : t("sourcePage");
@@ -274,6 +291,9 @@ async function transfer(action) {
 }
 
 function bindControls() {
+  for(const button of document.querySelectorAll(".prefNav button")){
+    button.onclick=()=>preferencePage(button.id);
+  }
   for(const button of document.querySelectorAll("[data-panel]")){
     button.onclick=()=>showPanel(button.dataset.panel);
   }
@@ -325,6 +345,13 @@ function bindControls() {
   $("fitGirlTorrent").onclick=async()=>{
     const id=job.id;
     if(await ask("fitGirlConfirm","fitGirlTorrent"))await command("fitGirlTorrent",{id,confirmed:true});
+  };
+  $("issues").onclick=()=>{
+    $("searchFile").value="";
+    $("kind").value="todo";
+    renderFiles(job,language);
+    $("fileTools").scrollIntoView({block:"start"});
+    $("kind").focus({preventScroll:true});
   };
   $("refresh").onclick=()=>command("refresh");
   $("verify").onclick=()=>command("verify");
@@ -391,12 +418,14 @@ function bindControls() {
 async function init(){
   localize();
   setupUpdates();
-  if(location.search==="?update"){
+  const token=new URLSearchParams(location.search).get("capture");
+  if(token!==null || location.search==="?update"){
     document.querySelector("main").hidden=document.querySelector("nav").hidden=true;
     $("toggleTheme").hidden=$("help").hidden=true;
     settings=(await chrome.storage.local.get("settings")).settings || {theme:"system"};
     localize(settings.language);
     theme();
+    if(token!==null)return capturePrompt(token);
     $("updateDialog").onclose=()=>window.close();
     $("updateCheck").click();
     return;
@@ -414,6 +443,7 @@ async function init(){
   bindControls();
   bindCompanion(command,configure,showPanel,feedback);
   bindManager(command,configure,ask);
+  void bindCapture(feedback).catch(()=>feedback(t("storageError"),true));
   chrome.storage.onChanged.addListener((changes,area)=>{
     if(area==="session" && changes.current) showCurrent(changes.current.newValue || null);
     if(area==="session" && changes.nativeProgress) managerView(null,undefined,changes.nativeProgress.newValue);

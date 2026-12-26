@@ -1,5 +1,7 @@
 import {t,language} from "../core/i18n.js";
 import {duration} from "./companion.js";
+import {managerIssueKey} from "../core/native.js";
+import {fileLabel} from "../core/jdownloader.js";
 
 const $=id=>document.getElementById(id);
 const rates=new Map();
@@ -24,6 +26,20 @@ function speed(n){
   return n.toLocaleString(language,{maximumFractionDigits:1})+" "+["B","KiB","MiB","GiB","TiB"][i];
 }
 
+export function transferProblem(item){
+  const key=managerIssueKey(item.issueCode);
+  const raw=typeof item.issue==="string"?item.issue.trim():"";
+  const reason=key?t(key):raw && !/(?:https?:\/\/|magnet:\?)/i.test(raw)?raw.slice(0,180):
+    item.state==="Failed" || item.failed?t("managerInspect"):"";
+  const status=key && (item.issueCode==="Schedule"?raw.match(/\b(?:[01]\d|2[0-3]):[0-5]\d\b/)?.[0]:
+    raw.match(/^HTTP [45]\d\d\b/i)?.[0]);
+  const detail=[status,reason].filter(Boolean).join(" ");
+  const index=item.issueIndex;
+  const named=detail && item.count>1 && Number.isInteger(index) && index>0 && index<=item.count;
+  return [item.failed && item.count>1?t("managerFailedCount",item.failed,item.count):"",
+    named?t("managerFileProblem",index,item.count,fileLabel({name:item.issueName}),detail):detail].filter(Boolean).join(" ");
+}
+
 function display(item,full){
   const box=document.createElement("div");
   box.className="transfer managed";
@@ -39,16 +55,26 @@ function display(item,full){
   head.append(title,state);
   const meter=document.createElement("progress");
   meter.max=100;
+  const useCount=!item.total && item.count>1;
   const fraction=item.total?Math.min(100,item.loaded*100/item.total):0;
   if(item.total) meter.value=fraction;
+  if(useCount){meter.max=item.count;meter.value=item.finished;}
   meter.setAttribute("aria-label",item.title);
+  if(useCount)meter.setAttribute("aria-valuetext",t("managerFinished",item.finished,item.count));
   const stats=document.createElement("div");
   stats.className="transferStats line";
-  for(const text of [item.total?fraction.toFixed(1)+"%":"—",speed(item.loaded)+(item.total?" / "+speed(item.total):""),
+  for(const text of [item.total?fraction.toFixed(1)+"%":useCount?item.finished+" / "+item.count:"—",speed(item.loaded)+(item.total?" / "+speed(item.total):""),
       speed(item.speed)+"/s",item.speed && item.total>item.loaded?duration(Math.ceil((item.total-item.loaded)/item.speed)):""]){
     const v=document.createElement("bdi");v.textContent=text;stats.append(v);
   }
   box.append(head,meter,stats);
+  const problem=transferProblem(item);
+  if(problem){
+    const reason=document.createElement("p");
+    reason.className="reason";
+    reason.textContent=problem;
+    box.append(reason);
+  }
   const samples=rates.get(item.batch) || [];
   if(samples.length>1 && item.speed){
     const graph=document.createElement("canvas");
@@ -96,7 +122,8 @@ export function managerView(opts,job,data){
   $("send").setAttribute("aria-label",$("send").title);
   const active=progress.find(i=>i.batch===current?.nativeBatch);
   if(current?.nativeBatch && current.phase==="sent"){
-    $("phase").textContent=t(active?"managerSent":"unconfirmed");
+    $("phase").textContent=t(!active?"unconfirmed":active.state==="Failed"?"transferFailed":"managerSent");
+    $("phase").dataset.state=active?.state==="Failed"?"failed":"sent";
     $("detail").textContent=active?"":t("managerChecking");
   }
   $("nativeCurrent").replaceChildren(...(active?[display(active,false)]:[]));

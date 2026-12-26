@@ -11,6 +11,10 @@ sealed partial class Window:Form
     readonly CancellationTokenSource closing=new();
     readonly System.Windows.Forms.Timer timer=new();
     readonly NotifyIcon tray;
+    readonly System.Windows.Forms.Timer notices=new();
+    long? lastNotice;
+    int noticeCount;
+    string noticeTitle="",noticeText="";
     readonly ToolTip hints=new();
     readonly SpeedChart chart=new();
     readonly TransferList list=new();
@@ -18,7 +22,7 @@ sealed partial class Window:Form
     readonly TextBox search=new(){BorderStyle=BorderStyle.None,BackColor=Ink.Panel,ForeColor=Paper,
         PlaceholderText="Search files",AccessibleName="Search downloads",Font=Face(14)};
     readonly ActionButton[] filters=new ActionButton[6],modes=new ActionButton[3];
-    readonly ActionButton folder,settings,add,torrent,pause,mini,max,close;
+    readonly ActionButton folder,settings,add,torrent,pause,mini,max,close,imports,media;
     readonly ContextMenuStrip menu=new();
     bool exit,stopping,started,shown,compact,minimized;
     int filter;
@@ -30,6 +34,7 @@ sealed partial class Window:Form
     int Px(float value)=>(int)Math.Round(unit*value);
     public Window(Manager service,bool background){
         manager=service;hidden=background;
+        EnabledChanged+=(_,_)=>{if(Enabled && browserReviews.Count>0 && !stopping)BeginInvoke(ReviewNext);};
         Text="Korvi Manager  •  "+Application.ProductVersion;
         AutoScaleMode=AutoScaleMode.None;
         Font=Face(14);BackColor=Back;ForeColor=Paper;
@@ -48,6 +53,11 @@ sealed partial class Window:Form
         close=Make("","close",Close,"Close");
         torrent=Make("Open torrent","torrent",ImportTorrent);
         add=Make("Add download","add",Add,primary:true);
+        imports=Make("Import links","links",()=>ImportLinks(),"Import links from text or a TXT file  •  Ctrl+I");
+        media=Make("Media","media",ShowMedia,"Save a video stream or extract audio  •  Ctrl+M");
+        AllowDrop=true;
+        DragEnter+=DragLinks;
+        DragDrop+=DropLinks;
         pause=Make("Pause all","pause",PauseAll);
         var tabs=new[]{"All","Active","Queued","Paused","Finished","Attention"};
         for(int i=0;i<filters.Length;i++){
@@ -66,7 +76,11 @@ sealed partial class Window:Form
         list.Command+=Execute;
         search.TextChanged+=(_,_)=>Render();
         hints.SetToolTip(search,"Search by file or game name  •  Ctrl+F");
-        hints.SetToolTip(list,"Click the arrow to show files. Drag from empty space or the left margin to select. Ctrl adds files.");
+        hints.AutoPopDelay=14000;
+        list.MouseMove+=(_,e)=>{
+            var message=list.AdviceAt(e.Location);
+            if(message!=hints.GetToolTip(list))hints.SetToolTip(list,message);
+        };
         tray=new(){Icon=Icon,Text="Korvi Manager",Visible=true,ContextMenuStrip=new()};
         tray.DoubleClick+=(_,_)=>Reveal();
         tray.ContextMenuStrip.Items.Add("Show manager",null,(_,_)=>Reveal());
@@ -78,6 +92,7 @@ sealed partial class Window:Form
         tray.ContextMenuStrip.Items.Add(new ToolStripSeparator());
         tray.ContextMenuStrip.Items.Add("Exit manager",null,(_,_)=>{exit=true;Close();});
         timer.Tick+=(_,_)=>Pump();
+        notices.Tick+=(_,_)=>ShowNotice();
         MinimumSize=new(Px(890),Px(575));
         var area=Screen.FromPoint(Cursor.Position).WorkingArea;
         ClientSize=new(Math.Min(Px(1100),area.Width-20),Math.Min(Px(803),area.Height-25));
@@ -99,6 +114,8 @@ sealed partial class Window:Form
         max.Glyph=WindowState==FormWindowState.Maximized?"restore":"max";
         Place(add,w-176,ChartTop-56,148,38);
         Place(torrent,w-328,ChartTop-56,142,38);
+        Place(imports,w-474,ChartTop-56,136,38);
+        Place(media,w-587,ChartTop-56,103,38);
         float mw=Math.Clamp(w*.32f,303,396),left=w-mw-28;
         Place(chart,28,ChartTop,left-44,DashboardHeight);
         float mh=(DashboardHeight-46)/3f;
@@ -170,6 +187,8 @@ sealed partial class Window:Form
         if(keys==(Keys.Control|Keys.F)){search.Focus();search.SelectAll();return true;}
         if(keys==Keys.Escape && search.Focused){search.Clear();list.Focus();return true;}
         if(keys==(Keys.Control|Keys.N)){add.PerformClick();return true;}
+        if(keys==(Keys.Control|Keys.I)){imports.PerformClick();return true;}
+        if(keys==(Keys.Control|Keys.M)){media.PerformClick();return true;}
         return base.ProcessCmdKey(ref msg,keys);
     }
     public void Reveal(){
@@ -181,6 +200,7 @@ sealed partial class Window:Form
         base.OnShown(e);
         if(hidden)Hide();
         shown=true;
+        manager.ReviewCapture+=QueueReview;
         manager.Notify+=Notify;
         manager.Changed+=Wake;
 #if DEBUG
@@ -200,9 +220,25 @@ sealed partial class Window:Form
 #endif
     }
     void Notify(string title,string text){
-        if(closing.IsCancellationRequested || manager.Settings.Gaming)return;
-        try{BeginInvoke(()=>{if(tray.Visible && !manager.Settings.Gaming)tray.ShowBalloonTip(4000,title,text,ToolTipIcon.Info);});}
+        if(closing.IsCancellationRequested || manager.Settings.Gaming || !manager.Settings.Notify)return;
+        try{BeginInvoke(()=>{
+            if(stopping || !tray.Visible || manager.Settings.Gaming || !manager.Settings.Notify)return;
+            noticeTitle=title;noticeText=text;
+            if(++noticeCount!=1)return;
+            // Combine short bursts, even from unrelated jobs. No timer while idle.
+            long delay=lastNotice is long last?10000-(Environment.TickCount64-last):0;
+            notices.Interval=(int)Math.Max(900,delay);
+            notices.Start();
+        });}
         catch(InvalidOperationException) when(closing.IsCancellationRequested){}
+    }
+    void ShowNotice(){
+        notices.Stop();
+        int count=noticeCount;noticeCount=0;
+        if(count==0 || stopping || !tray.Visible || manager.Settings.Gaming || !manager.Settings.Notify)return;
+        lastNotice=Environment.TickCount64;
+        if(count==1)tray.ShowBalloonTip(4000,noticeTitle,noticeText,ToolTipIcon.Info);
+        else tray.ShowBalloonTip(4000,"Korvi Manager",$"{count} updates. Latest: {noticeTitle} — {noticeText}",ToolTipIcon.Info);
     }
     int pending;
     void Wake(){
@@ -219,6 +255,7 @@ sealed partial class Window:Form
             if(action!=CloseAction.Exit){e.Cancel=true;if(action==CloseAction.Tray)Hide();return;}
         }
         stopping=true;timer.Stop();closing.Cancel();
+        manager.ReviewCapture-=QueueReview;
         manager.Changed-=Wake;manager.Notify-=Notify;manager.Closing=true;
         manager.Tick();tray.Visible=false;
         if(e.CloseReason==CloseReason.UserClosing && manager.List().Any(t=>t.Busy || t.Removing)){
@@ -232,7 +269,7 @@ sealed partial class Window:Form
     }
     protected override void Dispose(bool disposing){
         if(disposing){
-            timer.Dispose();hints.Dispose();menu.Dispose();
+            timer.Dispose();notices.Dispose();hints.Dispose();menu.Dispose();
             tray.ContextMenuStrip?.Dispose();tray.Dispose();closing.Dispose();
         }
         base.Dispose(disposing);
@@ -314,6 +351,7 @@ sealed partial class Window:Form
         }
         var opts=manager.Settings;
         string state=active>0?$"{active} active":ready>0?"Waiting":paused>0?"Paused":"Ready";
+        if(active==0 && ready==0 && counts[5]>0)state="Check Attention";
         if(!opts.CanRun(DateTime.Now.Hour))state=$"Scheduled from {opts.StartHour:00}:00";
         hint=state+"     ·     "+ready+" queued     ·     "+(opts.Rate==0?"No speed limit":Format.Bytes(opts.Rate*1024L)+"/s limit")+
             (opts.Gaming?"     ·     Notifications muted":"");

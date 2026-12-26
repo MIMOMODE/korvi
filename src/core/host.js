@@ -15,8 +15,12 @@ async function requestPart(page, inTab, externalSignal, exactTab = false) {
   const blocked = {state:"blocked"};
   const responseError = (r,stage) => {
     if (r.type === "opaqueredirect") return {state:"redirect"};
-    if (r.status === 429) return {state:"limited"};
     if (r.status === 401 || r.status === 403 || r.headers.get("cf-mitigated") === "challenge") return blocked;
+    if (r.status === 429 || (r.status === 503 && r.headers.get("Retry-After"))) {
+      const raw=r.headers.get("Retry-After")?.trim();
+      const seconds=raw && (/^\d+$/.test(raw)?Number(raw):Math.ceil((Date.parse(raw)-Date.now())/1000));
+      return {state:"limited",stage,status:r.status,retryAfter:Number.isFinite(seconds)?seconds:null};
+    }
     if (!r.ok) {
       const unavailable = r.status === 404 || r.status === 410;
       const state = unavailable && stage === "page" ? "missing" : "failed";
@@ -159,7 +163,7 @@ export async function resolvePart(item,signal,tabId,matchingTab) {
       const direct = directURL(result?.link);
       if (direct) return {state:"ready",direct};
       if (result?.state && result.state !== "changed") {
-        return {state:result.state,stage:result.stage,status:result.status};
+        return {state:result.state,stage:result.stage,status:result.status,retryAfter:result.retryAfter};
       }
     } catch {
       signal.throwIfAborted();
@@ -182,7 +186,7 @@ export async function resolvePart(item,signal,tabId,matchingTab) {
     signal.throwIfAborted();
     const direct = directURL(result?.link);
     if (direct) return {state:"ready",direct};
-    return {state:result?.state || "failed",stage:result?.stage,status:result?.status};
+    return {state:result?.state || "failed",stage:result?.stage,status:result?.status,retryAfter:result?.retryAfter};
   } catch {
     signal.throwIfAborted();
     return {state:tabId === undefined ? "network" : "blocked"};
@@ -204,19 +208,24 @@ function pause(ms,signal) {
   });
 }
 
-export async function resolveBatch(items,signal,update,tabId) {
-  const queue = items.filter(item=>!item.direct && !item.onlyMirror);
+export async function resolveBatch(items,signal,update,tabId,onCooldown=()=>{}) {
+  const queue = items.filter(item=>!item.direct && !item.onlyMirror && !item.external);
   const firstPass = queue.length;
   if (!firstPass) return;
   let open = await openParts(queue);
-  let failures = 0;
+  let failures=0,backedOff=false,waitedForHost=false;
+  const wait=async seconds=>{
+    onCooldown(seconds);
+    try {await pause(seconds*1000,signal);}
+    finally {onCooldown(0);}
+  };
   for (let i = 0; i < queue.length; i++) {
     signal.throwIfAborted();
     if (i > 0) await pause(i === firstPass ? 1400 : 400,signal);
     if (i === firstPass) open = await openParts(queue.slice(i));
     signal.throwIfAborted();
     const item = queue[i];
-    item.stage = item.status = undefined;
+    item.stage = item.status = item.retryAfter = undefined;
     item.mirrorError = item.dnIssue = "";
     item.mirrorIssue = undefined;
     item.state = i >= firstPass ? "retrying" : "loading";
@@ -224,17 +233,32 @@ export async function resolveBatch(items,signal,update,tabId) {
     try {
       const result = await resolvePart(item,signal,tabId,open.get(partId(item.page))?.id);
       signal.throwIfAborted();
+      if(result.direct)delete item.provider;
       Object.assign(item,result);
     } finally {
       if (item.state === "loading" || item.state === "retrying") item.state = "waiting";
       update(item);
     }
-    if (["limited","blocked"].includes(item.state)) return item;
-    failures = ["failed","network","redirect"].includes(item.state) ? failures+1 : 0;
-    if (failures >= 3) return item;
-    // Un seul second passage, jamais sur les liens prêts ou les refus d’accès.
-    if (i < firstPass && (item.status === 404 || item.status === 408 || item.status >= 500 || item.state === "network")) {
-      queue.push(item);
+    if(item.state==="blocked")return item;
+    if(item.state==="limited"){
+      // Stop on challenges or indefinite limits. A bulk job may wait once
+      // for a short, explicit Retry-After without touching other links.
+      if(firstPass<2 || waitedForHost || !(item.retryAfter>0 && item.retryAfter<=60))return item;
+      waitedForHost=true;
+      await wait(item.retryAfter);
+      i--;
+      continue;
+    }
+    // Retry only the failed part. Three transient failures used to leave
+    // every subsequent volume unchecked, even after a short outage.
+    const transient=item.status===408 || item.status>=500 || item.state==="network";
+    if(i<firstPass && (item.status===404 || transient))queue.push(item);
+    failures=["failed","network","redirect"].includes(item.state)?failures+1:0;
+    if(failures>=3){
+      if(!transient || backedOff || i+1===queue.length)return item;
+      backedOff=true;
+      await wait(5);
+      failures=0;
     }
   }
 }

@@ -21,7 +21,8 @@ sealed partial class Window
         void Log(string step)=>File.AppendAllText(Path.Combine(path,"trace.txt"),step+"\n");
         Log("initializing");
         try{
-            using var m=new Manager(Path.Combine(path,"db"),path,new Checks.Peer());
+            var viewPeer=new Checks.Peer();
+            using var m=new Manager(Path.Combine(path,"db"),path,viewPeer);
             using var view=new Window(m,false){preview=true,StartPosition=FormStartPosition.Manual,Location=new(-5000,-5000)};
             Log("constructed");view.tray.Visible=false;
             view.Show();Application.DoEvents();Log("shown");view.Pump();view.Update();
@@ -69,6 +70,7 @@ sealed partial class Window
                 setup.ShowDialog();
                 Require(setup.Installed,"Installer completed");
             }
+            Checks.VerifyReloadWindow(path,Capture,Require);
             using(var fallback=new SetupWindow(@"C:\Users\Alex\AppData\Local\Korvi",_=>{},(_,_)=>Task.FromResult(false)){
                 StartPosition=FormStartPosition.Manual,Location=new(-5000,-5000)})
             using(var ready=new System.Windows.Forms.Timer{Interval=60}){
@@ -141,6 +143,55 @@ sealed partial class Window
                 background.exit=true;background.Close();
             }
             Capture(view,"empty");
+            view.CheckAudioView(Capture,Require);
+            view.CheckLinkViews(Capture,Require,viewPeer);
+            void Rejected(string link,string name,string hash,ManualField expected){
+                ManualField field=ManualField.Link;
+                try{
+                    ManualInput(link,name,"",hash,out field);
+                    throw new Exception("Malformed input accepted");
+                }catch(Exception error) when(error is EntryException or InvalidDataException){
+                    Require(field==expected,"Manual validation points at the wrong field");
+                }
+            }
+            Rejected("","","",ManualField.Link);
+            Rejected("magnet:?dn=MissingHash","","",ManualField.Link);
+            Rejected("http://host.test/file.rar","","",ManualField.Link);
+            Rejected("https://host.test/token","","",ManualField.File);
+            Rejected("https://host.test/download.php?id=12","","",ManualField.File);
+            Rejected("https://host.test/","..\\wrong.zip","",ManualField.File);
+            Rejected("https://host.test/","tool.exe.zip","",ManualField.File);
+            Rejected("https://host.test/file.pdf","","wrong",ManualField.Hash);
+            var magnet=ManualInput("magnet:?xt=urn:btih:"+new string('a',40)+"&dn=Sample","","","",out _);
+            Require(magnet.File.Torrent && magnet.File.Name=="Magnet.torrent" && magnet.Title=="Sample",
+                "Manual magnet uses the display name and needs no user-supplied filename");
+            var metadata=ManualInput("https://host.test/Example%20file.torrent?x=123","","","",out _);
+            Require(metadata.File.Torrent && metadata.File.Name=="Example file.torrent","Torrent name decoded from direct URL");
+            Require(ManualInput("https://host.test/token","Example.torrent","","",out _).File.Torrent,
+                "Name supplied for a link without a file extension");
+            view.BeginInvoke(()=>{
+                var form=Application.OpenForms.Cast<Form>().Single(f=>f.Text=="Add download");
+                var link=form.Controls.OfType<TextBox>().Single(t=>t.AccessibleName=="HTTPS or magnet");
+                link.Text="https://example.org/files/token";
+                var submit=form.Controls.OfType<ActionButton>().Single(b=>b.Text=="Add download");
+                var error=form.Controls.OfType<Label>().Single(l=>l.AccessibleRole==AccessibleRole.Alert);
+                // Each failed attempt keeps the dialog and entries intact.
+                for(int attempt=0;attempt<2;attempt++){
+                    submit.PerformClick();
+                    Require(form.ActiveControl?.AccessibleName=="File name" && form.DialogResult==DialogResult.None,
+                        "Invalid input moves focus to File name without closing the form");
+                    Require(error.Text.Contains("name") && link.Text.EndsWith("/token"),"Inline guidance retains the original URL");
+                    Require(form.Controls.OfType<ActionButton>().Count(b=>b.Text=="Add download")==1,"Only one submit button");
+                }
+                Capture(form,"invalid-link");
+                link.Text=magnet.File.Sources[0];
+                Require(error.Text=="","Changing a field clears obsolete errors");
+                Capture(form,"magnet");
+                form.DialogResult=DialogResult.Cancel;
+            });
+            view.add.PerformClick();
+            Require(m.List().Length==0,"Cancelled add leaves the queue empty");
+
             m.Add(Guid.NewGuid().ToString(),"Distant Shores · Deluxe Edition",
                 [..Enumerable.Range(1,4).Select(i=>new Input($"Distant_Shores.part{i:000}.rar",["https://sample.test/file"]))]);
             m.Add(Guid.NewGuid().ToString(),"Orbital Drift", [new("Orbital_Drift.zip",["https://sample.test/file"])]);
@@ -160,6 +211,9 @@ sealed partial class Window
             view.Render();Capture(view,"grouped");
             Require(view.list.Items.Count==2,"A four-file batch starts collapsed next to a single transfer");
             view.list.SetSelected(0,true);
+            items[2].State="Failed";
+            Require(view.list.DetailsTarget(items[0])==items[2],"Batch details show a failed item before a healthy one");
+            items[2].State="Paused";
             Require(view.list.SelectedFiles().SequenceEqual(items.Take(4)),"The selected batch includes every child exactly once");
             view.list.Pointer(0x201,21*view.DeviceDpi/96,view.list.ItemHeight/2);
             view.list.Pointer(0x202,21*view.DeviceDpi/96,view.list.ItemHeight/2);view.Render();
@@ -233,31 +287,65 @@ sealed partial class Window
             }
             foreach(var t in items){t.State="Paused";t.Stop?.Dispose();t.Stop=null;}
             view.modes[2].PerformClick();Require(m.Settings.Gaming,"Gaming mode");
+            static SettingsPane SelectPage(Form form,string title){
+                var item=form.Controls.OfType<SettingsSection>().Single(c=>c.Text==title);
+                item.PerformClick();
+                var current=form.Controls.OfType<SettingsPane>().Single(p=>p.Visible);
+                if(current.AccessibleName!=title)throw new Exception("Selected wrong settings section");
+                return current;
+            }
             view.BeginInvoke(()=>{
                 var form=Application.OpenForms.Cast<Form>().First(f=>f.Text=="Settings");
-                var target=form.Controls.OfType<TextBox>().Single(t=>t.AccessibleName=="Download location");
+                var files=SelectPage(form,"Downloads");
+                var target=files.Controls.OfType<TextBox>().Single(t=>t.AccessibleName=="Download location");
                 Require(target.ReadOnly && target.Text==m.Downloads,"Current download location");
                 target.Text=Path.Combine(path,"another root");
-                form.Controls.OfType<ActionButton>().Single(b=>b.Text=="Default").PerformClick();
+                files.Controls.OfType<ActionButton>().Single(b=>b.Text=="Default").PerformClick();
                 Require(target.Text==m.DefaultDownloads,"Reset to default downloads folder");
-                Require(form.Controls.OfType<ActionButton>().Any(b=>b.Text=="Choose"),"Folder picker");
-                var checkbox=form.Controls.OfType<CheckBox>().Single(c=>c.Text.Contains("Online-Fix"));
+                Require(files.Controls.OfType<ActionButton>().Any(b=>b.Text=="Choose"),"Folder picker");
+                var checkbox=files.Controls.OfType<CheckBox>().Single(c=>c.Text.Contains("Online-Fix"));
                 Require(!checkbox.Checked,"Online-Fix extraction is an independent opt-in");
                 checkbox.Checked=true;
                 // Use an example path for public screenshots. Cancel never writes this setting.
                 target.Text=@"D:\Downloads\Korvi";
                 checkbox.Checked=false;
                 Capture(form,"settings");
-                checkbox.Checked=true;form.DialogResult=DialogResult.Cancel;
+                checkbox.Checked=true;
+                var limits=SelectPage(form,"Speed limits");
+                var numbers=limits.Controls.OfType<NumericUpDown>().ToArray();
+                Require(numbers.Length==4,"All connection and speed limits are available");
+                numbers.Single(c=>c.AccessibleName=="Speed limit in KiB/s  (0 = unlimited)").Value=512;
+                Require(limits.Controls.OfType<Label>().Any(c=>c.Text.Contains("512 KiB/s")),"Gaming cap follows lower speed limit");
+                Capture(form,"settings-speed");
+                var hours=SelectPage(form,"Schedule");
+                var first=hours.Controls.OfType<ComboBox>().Single(c=>c.AccessibleName=="Start hour");
+                var last=hours.Controls.OfType<ComboBox>().Single(c=>c.AccessibleName=="End hour");
+                first.SelectedIndex=22;last.SelectedIndex=6;
+                var strip=hours.Controls.OfType<ScheduleStrip>().Single();
+                Require(strip.AccessibleDescription?.Contains("next day")==true,"Overnight schedule");
+                Capture(form,"settings-schedule");
+                hours.Controls.OfType<ActionButton>().Single(b=>b.Text=="All day").PerformClick();
+                Require(first.SelectedIndex==last.SelectedIndex && strip.AccessibleDescription?.Contains("all day")==true,
+                    "Reset schedule to all day");
+                var app=SelectPage(form,"App behavior");
+                var notify=app.Controls.OfType<CheckBox>().Single(c=>c.Text=="Desktop notifications");
+                Require(notify.Checked,"Default alerts enabled");
+                Capture(form,"settings-app");
+                notify.Checked=false;
+                Require(SelectPage(form,"Downloads")==files && checkbox.Checked,"Pending edits survive page switches");
+                form.DialogResult=DialogResult.Cancel;
             });
             Log("settings click");view.settings.PerformClick();
-            Require(!m.Settings.ExtractOnlineFix,"Cancelling Settings keeps extraction disabled");
+            Require(!m.Settings.ExtractOnlineFix && m.Settings.Notify && m.Settings.LimitKiB==0,
+                "Cancelling Settings keeps extraction disabled, notifications on and limits unchanged");
             var newRoot=Path.Combine(path,"New downloads");
             void SelectFolder(string folder,DialogResult result){
                 view.BeginInvoke(()=>{
                     var form=Application.OpenForms.Cast<Form>().Single(f=>f.Text=="Settings");
-                    form.Controls.OfType<TextBox>().Single(t=>t.AccessibleName=="Download location").Text=folder;
-                    form.Controls.OfType<CheckBox>().Single(c=>c.Text.Contains("Online-Fix")).Checked=true;
+                    var files=SelectPage(form,"Downloads");
+                    files.Controls.OfType<TextBox>().Single(t=>t.AccessibleName=="Download location").Text=folder;
+                    files.Controls.OfType<CheckBox>().Single(c=>c.Text.Contains("Online-Fix")).Checked=true;
+                    SelectPage(form,"App behavior").Controls.OfType<CheckBox>().Single(c=>c.Text=="Desktop notifications").Checked=false;
                     form.DialogResult=result;
                 });
                 view.settings.PerformClick();
@@ -266,6 +354,7 @@ sealed partial class Window
             Require(m.Downloads==path,"Cancel leaves the download location unchanged");
             SelectFolder(newRoot,DialogResult.OK);
             Require(m.Downloads==newRoot && Directory.Exists(newRoot),"Save settings applies new download location");
+            Require(!m.Settings.Notify,"Mute desktop notifications independently of the download mode");
             Require(m.Settings.ExtractOnlineFix && !m.Settings.Extract,"Checkbox saves independently of ordinary extraction");
             Require(m.Folder(items[0])==Path.Combine(path,items[0].FolderName!),"Existing row keeps its folder");
             view.modes[1].PerformClick();Require(m.Settings.Mode==DownloadMode.FullSpeed,"Full speed");
@@ -288,7 +377,7 @@ sealed partial class Window
             view.Reveal();
             m.Configure(m.Settings with{OnClose=CloseAction.Exit});
             view.Close();Require(view.IsDisposed,"Exit action");
-            File.WriteAllText(Path.Combine(path,"visual.txt"),"PASS tray retry, Chrome, Opera, Firefox, Brave and Zen setup screens, missing browser fallback, failed Opera launch and retry, window layouts, collapsible groups, drag selection, stable progress refresh, search, filters, extraction settings, modes, multi-select delete, close preference, tray and exit");
+            File.WriteAllText(Path.Combine(path,"visual.txt"),"PASS tray retry, Chrome, Opera, Firefox, Brave and Zen setup screens, missing browser fallback, failed Opera launch and retry, window layouts, collapsible groups, drag selection, stable progress refresh, search, filters, inline transfer validation, torrent input, settings navigation, schedule previews, notification toggles, extraction settings, modes, multi-select delete, close preference, tray and exit");
             return 0;
         }catch(Exception ex){File.WriteAllText(Path.Combine(path,"visual.txt"),ex.ToString());return 1;}
     }

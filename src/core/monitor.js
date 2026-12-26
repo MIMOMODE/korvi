@@ -1,4 +1,4 @@
-import {login,logout,addPackage,packages,measure} from "./myjd.js";
+import {login,logout,addPackage,packages,measure,accountPermission} from "./myjd.js";
 import {problem,textFor} from "./i18n.js";
 
 const alarm="korvi-transfer-check";
@@ -33,6 +33,11 @@ export function createMonitor(getSettings){
   async function init(){
     const stored=await chrome.storage.session.get(["myJD","monitor"]);
     session=stored.myJD;
+    if(session && !await accountPermission()){
+      session=null;
+      await chrome.storage.session.remove(["myJD","monitor"]);
+      return;
+    }
     transfers=stored.monitor?.transfers || [];
     problemKey=stored.monitor?.problemKey || "";
     if(session || transfers.length) await sync();
@@ -59,7 +64,11 @@ export function createMonitor(getSettings){
         });
       } catch(error) {
         if(session!==source) return;
-        problemKey=error.code==="apiLogin" ? "apiLogin" : "apiOffline";
+        if(error.code==="accountPermission"){
+          session=null;transfers=[];
+          await chrome.storage.session.remove("myJD");
+          problemKey=error.code;
+        }else problemKey=error.code==="apiLogin" ? "apiLogin" : "apiOffline";
       }
       await sync();
     })().finally(()=>{polling=null;});

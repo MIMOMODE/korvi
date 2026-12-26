@@ -1,4 +1,4 @@
-Korvi 1.2  |  Windows x64
+Korvi 1.3  |  Windows x64
 English / العربية / Français (LIS-MOI.txt)
 
 BEFORE YOU START
@@ -8,23 +8,47 @@ by default in Korvi Manager for eligible DODI and Online-Fix articles.
 Peers can see your IP address and receive data. Turn this off in the
 extension's Settings before adding a page if you want to review it.
 Hashes cannot prove a file is safe. Leave blocked files in quarantine.
-For illustrated instructions and the verification steps, visit
-https://github.com/MIMOMODE/korvi/releases/tag/v1.2
 
-WHAT CHANGED
+Version 1.3 and download verification
+https://github.com/MIMOMODE/korvi/releases/tag/v1.3
+https://github.com/MIMOMODE/korvi/blob/v1.3/docs/RELEASE-1.3.md
+Illustrated guide
+https://github.com/MIMOMODE/korvi/blob/v1.3/docs/GUIDE.md
+
+ADD LINKS AND MEDIA
+
+Keep your usual game settings. For other files, open Import links (Ctrl+I)
+in Manager. Paste one HTTPS link per line or import a UTF-8 TXT list.
+Use Check headers to look up missing names and sizes. Correct flagged
+rows before adding the batch. Set folders sets a destination per category.
+
+The extension's Settings > Browser controls are off by default. Enable
+the context menu, media scan or browser handoff separately. Authorize
+each site before handing off its ordinary downloads to Manager. If the
+handoff is uncertain, check both queues before trying again.
+
+Press Ctrl+M to open Media. For unprotected HLS/DASH videos on demand
+and local audio exports, go to Audio tools > Choose tools. Select a
+trusted folder with ffmpeg.exe and ffprobe.exe and verify their hashes.
+Original copies the audio without re-encoding. The tools are optional
+and are distributed separately.
+In Media > Video link, paste a .m3u8 or .mpd link, click Inspect, select
+the quality and tracks, then click Queue video. For a local file, choose
+Audio tools > Open media, select a track and format, then Export audio.
 
 Choose Balanced, Full speed or Gaming on the desktop. Gaming starts one
 new stream at a time and defaults to 1 MiB/s. Adjust this in Settings.
 The close prompt can remember your choice. Reset it in Settings under
 When closing the window. Use the folder icon beside each file to open
-the game folder. Old transfers keep their original paths. Exit the old
-manager from the tray before upgrading, then reload the browser extension.
+the game folder. Existing transfers keep their original paths.
 
-GET STARTED
+INSTALL OR UPDATE
 
-1. Download Korvi-Manager-v1.2-setup.exe. Exit any running Korvi Manager
-   from its tray menu. The release notes include the SHA-256 and project
-   signature. The EXE has no Windows Authenticode signature.
+1. Download the single installer for Manager and the browser extension.
+   https://github.com/MIMOMODE/korvi/releases/download/v1.3/Korvi-Manager-v1.3-setup.exe
+   Follow the verification steps on the release page. If upgrading, pause
+   transfers and exit Manager from the tray. Keep AppData and your partial
+   files in place. Run Korvi-Manager-v1.3-setup.exe.
 2. Choose Chrome, Opera, Firefox, Brave or Zen from the Browser dropdown.
    For Opera GX, choose Opera. Click Install and open, then Copy path.
 3. Chrome, Opera and Brave open Extensions automatically. If needed, enter
@@ -35,10 +59,24 @@ GET STARTED
    Click Load Temporary Add-on, paste the path to manifest.json and click
    Open. Repeat this step each time you restart Firefox or Zen.
    %LOCALAPPDATA%\Korvi\firefox\manifest.json
-4. Keep the files in place. Refresh open pages and choose Settings >
+4. If the extension is already loaded from this folder, reload it on
+   the extensions page. Refresh open tabs and choose Settings >
    Open Korvi Manager to test the connection. The manager starts on demand.
 
-Run setup again to add another browser. To use JDownloader, choose it in
+Open Start > Korvi > Korvi Manager for everyday use. To restore the
+temporary extension, choose Reload Korvi in Zen or Reload Korvi in Firefox
+and use Copy path. If the shortcuts are missing in an earlier build, load
+the saved manifest above. Keep AppData and your downloads in place.
+
+Choose Settings > Downloads for file selection and Settings > Display and
+alerts for popup preferences. Manager groups failures by batch. Open
+Attention and double-click a file for details. Choose Diagnostics to
+preview a report without links, paths or file names. Only Copy report
+copies it to the clipboard. Nothing is sent automatically.
+Check Settings > Schedule for queued downloads and App behavior to mute
+desktop notifications.
+
+Run Korvi Setup to add another browser. To use JDownloader, choose it in
 the extension’s Settings and open JDownloader on this PC.
 
 Paste one article in Extract, click the button on a supported game page
@@ -80,8 +118,8 @@ For an attachment choose Open and collect torrent, allow your browser’s
 downloads permission and complete any host verification. Leave the file
 in your Windows profile's Downloads folder with its original name. The
 manager can collect it automatically for 15 minutes. For other folders
-use Open torrent. Sign-in,
-CAPTCHAs or ambiguous links can prevent a transfer. Peers can see your
+use Open torrent. Sign-in, CAPTCHAs or ambiguous links can prevent
+a transfer. Peers can see your
 IP address and may receive data. Manual imports still need review.
 
 The default folder is Downloads\Korvi. Under Settings > Download location,
@@ -113,14 +151,14 @@ to change parallel jobs, connections per file, bandwidth, notifications,
 automatic extraction and launch at Windows sign-in. Daily hours are local.
 Equal start and end hours allow downloads all day. Cancel keeps partial
 files for Retry. Remove from list keeps files on disk.
-To delete one or more downloads, select the rows, press Delete and
-confirm Delete files. This also works during a transfer. It permanently
-deletes downloaded and partial files. Extracted copies stay on disk.
-The queue, settings and
-cached metadata are in %LOCALAPPDATA%\Korvi\data. The saved transfer
-queue uses Windows user encryption.
+Delete files permanently deletes downloaded and partial files. Extracted
+copies stay on disk. To delete files, select the rows, press Delete and
+confirm Delete files. This also works during a transfer.
+Your queue, settings and cached metadata are in %LOCALAPPDATA%\Korvi\data.
+Windows encrypts the saved transfer queue for your account.
 
-Use Open torrent for a local .torrent file. Select Review torrent in the app. Magnets require peer contact to fetch
+Use Open torrent for a local .torrent file. Select Review torrent in the
+app. Magnet links require peer contact to fetch
 metadata. Peers can see your IP and data may be uploaded during transfer.
 Compare the name, file list, sizes and info hash with a trusted source.
 SHA-256 is compared when an expected digest is provided. A correct hash
@@ -136,7 +174,24 @@ To unregister the manager, exit it and run in PowerShell
 & "$env:LOCALAPPDATA\Korvi\bin\Korvi.Manager.exe" --unregister
 Remove the extension in your browser. This preserves files and settings.
 
-العربية
+العربية  |  Korvi 1.3
+
+تظل إعدادات الألعاب كما هي. اضغط Ctrl+I للصق روابط HTTPS أو استيراد
+ملف TXT. ضع رابطًا واحدًا في كل سطر. اختر Set folders لتعيين مجلد لكل فئة.
+افتح Details ثم Diagnostics لمعاينة تقرير خالٍ من الروابط والأسماء والمسارات.
+اضغط Copy report لنسخ التقرير إلى الحافظة. لا يُرسل التقرير تلقائيًا.
+
+خيارات المتصفح في إعدادات الإضافة معطّلة افتراضيًا. يمكنك تفعيل قائمة
+النقر بالزر الأيمن أو البحث عن الوسائط في التبويب الحالي أو نقل التنزيلات
+كلًّا على حدة. أضف المواقع المسموح بها قبل نقل التنزيلات العادية.
+
+اضغط Ctrl+M ثم Audio tools ثم Choose tools وحدّد مجلدًا موثوقًا يحتوي
+على ffmpeg.exe وffprobe.exe وتحقّق من البصمتين قبل الموافقة. هاتان
+الأداتان اختياريتان لتجميع فيديو HLS وDASH غير المحمي عند الطلب أو استخراج
+الصوت محليًا. يحافظ خيار Original على المسار دون إعادة ترميز.
+في Media اختر Video link والصق رابط القائمة ثم اضغط Inspect واختر الجودة
+والمسارات المطلوبة ثم Queue video. لاستخراج الصوت من ملف محلي اختر
+Audio tools ثم Open media وحدد المسار والصيغة ثم اضغط Export audio.
 
 استخدم ملفات يحق لك تنزيلها فقط. يبدأ تنزيل التورنت تلقائيًا للصفحات
 المتوافقة من DODI وOnline-Fix. قد يرى الأقران عنوان IP الخاص بك
@@ -147,8 +202,12 @@ Remove the extension in your browser. This preserves files and settings.
 يخفض وضع اللعب الأولوية ويحدّ السرعة ويؤجل فك الضغط. يمكنك تعديل
 الحد وتغيير سلوك إغلاق النافذة من الإعدادات. لكل لعبة جديدة مجلد باسمها.
 
-حمّل Korvi-Manager-v1.2-setup.exe فقط. أغلق المدير من منطقة الإعلام
-إن كان يعمل. من قائمة Browser اختر Chrome أو Opera أو Firefox أو Brave أو Zen، ثم
+حمّل ملف التثبيت الذي يتضمن المدير والإضافة وتحقق منه عبر صفحة الإصدار.
+https://github.com/MIMOMODE/korvi/releases/tag/v1.3
+https://github.com/MIMOMODE/korvi/releases/download/v1.3/Korvi-Manager-v1.3-setup.exe
+للتحديث، أوقف التنزيلات مؤقتًا وأغلق المدير من منطقة الإعلام. احتفظ بمجلد
+AppData والملفات الجزئية وشغّل برنامج التثبيت. بعد التحديث أعد تحميل الإضافة.
+من قائمة Browser اختر Chrome أو Opera أو Firefox أو Brave أو Zen، ثم
 اضغط Install and open وبعدها Copy path لنسخ المسار. اختر Opera لمتصفح Opera GX.
 تُفتح صفحة الإضافات تلقائيًا في كروم وأوبرا وبريف. إذا لم تفتح، اكتب
 chrome://extensions/ أو opera://extensions/ أو brave://extensions/ في شريط العنوان.
@@ -157,6 +216,10 @@ chrome://extensions/ أو opera://extensions/ أو brave://extensions/ في شر
 في فايرفوكس أو Zen افتح about:debugging#/runtime/this-firefox واختر تحميل إضافة
 مؤقتة. الصق مسار الملف واضغط فتح. الإضافة غير موقّعة من موزيلا، لذا أعد
 هذه الخطوة بعد كل إعادة تشغيل للمتصفح.
+من قائمة ابدأ اختر Korvi Manager لإدارة التنزيلات أو Korvi Setup لإضافة متصفح.
+اختر Reload Korvi in Zen أو Reload Korvi in Firefox لإعادة تحميل الإضافة.
+يمكنك أيضًا فتح الملف التالي مباشرة من نافذة اختيار الإضافة المؤقتة.
+احتفظ بمجلد AppData وبملفاتك. لا تحتاج إلى إعادة التثبيت.
 %LOCALAPPDATA%\Korvi\firefox\manifest.json
 احتفظ بالملفات في مكانها وشغّل برنامج التثبيت مجددًا لإضافة متصفح آخر.
 
@@ -222,9 +285,9 @@ Attention وأمان Windows واترك الملفات المعزولة في ا�
 والإشعارات وفك الضغط والتشغيل عند تسجيل الدخول من إعدادات تطبيق ويندوز.
 اختر Exit من أيقونة التطبيق بجوار الساعة لإيقافه. حدّث التطبيق يدويًا.
 
-لحذف تنزيل واحد أو أكثر، حدّد الصفوف واضغط Delete ثم أكّد الحذف.
-يتوقف التنزيل تلقائيًا وتُحذف ملفاته الكاملة والجزئية نهائيًا.
-تبقى الملفات المفكوكة. لإزالة الصفوف فقط اختر Remove from list.
+يؤدي حذف التنزيل إلى حذف ملفاته الكاملة والجزئية نهائيًا. تبقى الملفات
+المفكوكة. لإزالة الصفوف فقط اختر Remove from list. لحذف الملفات، حدّد
+الصفوف واضغط Delete ثم أكّد الحذف.
 
 لفتح ملف تورنت محلي اختر Open torrent في التطبيق.
 راجع أسماء الملفات وأحجامها وبصمة التورنت قبل الموافقة. الاتصال بالأقران

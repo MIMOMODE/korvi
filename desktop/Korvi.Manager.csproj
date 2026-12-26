@@ -8,8 +8,8 @@
     <AssemblyTitle>Korvi Manager</AssemblyTitle>
     <Product>Korvi Manager</Product>
     <Company>MIMOMODE</Company>
-    <Version>1.2.0</Version>
-    <InformationalVersion>1.2</InformationalVersion>
+    <Version>1.3.0</Version>
+    <InformationalVersion>1.3</InformationalVersion>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
@@ -28,6 +28,9 @@
     <PackageReference Include="MonoTorrent" Version="3.0.2" />
     <PackageReference Include="SharpCompress" Version="0.50.12" />
     <Compile Include="../engine/*.cs;../native-messaging/*.cs" />
+    <!-- Raw HLS test fixtures contain lines starting with #. Exclude the test
+         sources before release preprocessing so these are never directives. -->
+    <Compile Remove="*Checks.cs" Condition="'$(Configuration)' != 'Debug'" />
     <EmbeddedResource Include="$(SetupPayload)" LogicalName="Korvi.Setup.zip" />
   </ItemGroup>
   <Target Name="CreateSetupPayload" BeforeTargets="PrepareForBuild" Condition="'$(DesignTimeBuild)' != 'true'">

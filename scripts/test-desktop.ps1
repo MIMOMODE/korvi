@@ -30,8 +30,10 @@ if((Test-Path -LiteralPath $rar) -and (Test-Path -LiteralPath (Join-Path $env:Pr
 node (Join-Path $root 'tests/fixtures/article-handoff.mjs') (Join-Path $dest 'handoff.json')
 if ($LASTEXITCODE) {throw 'Failed to generate article handoff'}
 $exe=Join-Path $root 'desktop/bin/Debug/net10.0-windows/win-x64/Korvi.Manager.exe'
+node (Join-Path $root 'tests/fixtures/browser-manager.mjs') $exe $dest
+if ($LASTEXITCODE) {throw "Browser-to-Manager test failed at $dest"}
 $process=Start-Process -FilePath $exe -ArgumentList '--test',('"' + $dest + '"') -WindowStyle Hidden -PassThru
-if (!$process.WaitForExit(80000)) {throw "Test timed out at $dest"}
+if (!$process.WaitForExit(180000)) {throw "Test timed out at $dest"}
 Get-Content -LiteralPath (Join-Path $dest 'report.txt')
 if($process.ExitCode -ne 0){throw "Tests failed at $dest"}
 $process=Start-Process -FilePath $exe -ArgumentList '--visual',('"' + $dest + '"') -WindowStyle Hidden -PassThru

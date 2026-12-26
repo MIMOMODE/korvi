@@ -10,6 +10,7 @@
 </head>
 <body>
   <svg class="defs" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="cinemaIcon" viewBox="0 0 24 24"><rect x="2.5" y="4" width="19" height="16" rx="4"/><path d="m10 9 5 3-5 3z"/></symbol>
     <symbol id="list-icon" viewBox="0 0 24 24"><path d="M3 5h17M3 11h10M3 17h7M16 14l6 4-6 4z"/></symbol>
     <symbol id="question" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M9 9a3 3 0 0 1 6 0c0 2.4-3 2.5-3 4.5M12 17h.01"/></symbol>
     <symbol id="link" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7L12 5M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7L12 19"/></symbol>
@@ -29,11 +30,16 @@
   </svg>
   <header>
     <div class="brand" dir="ltr"><img width="31" height="31" src="assets/mark.svg" alt="">Korvi <small id="version"></small></div>
+    <button type="button" id="showMedia" class="icon" data-title="captureMedia" data-aria-label="captureMedia" hidden><svg aria-hidden="true"><use href="#cinemaIcon"/></svg></button>
     <button type="button" id="toggleTheme" class="icon" data-title="switchTheme" data-aria-label="switchTheme"><svg aria-hidden="true"><use href="#moon"/></svg></button><button type="button" id="help" class="icon" data-title="help" data-aria-label="help"><svg aria-hidden="true"><use href="#question"/></svg></button>
   </header>
   <nav><button id="extractNav" data-panel="extract" type="button" aria-controls="extract"><svg aria-hidden="true"><use href="#stack"/></svg><span data-i18n="extractTab"></span></button><button id="queueNav" data-panel="queue" type="button" aria-controls="queue"><svg aria-hidden="true"><use href="#list-icon"/></svg><span data-i18n="queueTab"></span><b id="queueCount" hidden></b></button><button id="historyNav" data-panel="history" type="button" aria-controls="history"><svg aria-hidden="true"><use href="#clock"/></svg><span data-i18n="historyTab"></span></button><button id="settingsNav" data-panel="settings" type="button" aria-controls="settings"><svg aria-hidden="true"><use href="#prefs"/></svg><span data-i18n="settingsTab"></span></button></nav>
   <main>
     <section id="extract">
+      <div class="line" role="alert" id="captureWarning" hidden>
+        <span data-i18n="captureWarning"></span>
+        <button type="button" class="icon" id="captureDismiss" data-aria-label="close"><svg aria-hidden="true"><use href="#cross"/></svg></button>
+      </div>
       <form id="source" novalidate>
         <div class="intro">
           <div><h1 data-i18n="welcome"></h1><p data-i18n="introLine"></p></div>
@@ -66,6 +72,7 @@
         <p id="detail"></p><div id="reviewLinks"></div><p id="waitTime" hidden></p>
         <div id="alerts"><p id="warning"></p><div class="buttons">
           <button type="button" id="verify" class="mini" data-title="sourcePage" data-aria-label="sourcePage"><svg aria-hidden="true"><use href="#link"/></svg><span data-i18n="sourcePage"></span></button>
+          <button type="button" id="issues" class="mini" data-i18n="issues" hidden></button>
           <button type="button" id="retry" class="mini" data-title="retry" data-aria-label="retry"><svg aria-hidden="true"><use href="#reload"/></svg><span data-i18n="retry"></span></button>
           <button type="button" id="fitGirlTorrent" class="mini" data-i18n="fitGirlTorrent" hidden></button>
           <button type="button" id="refresh" class="mini" data-title="newLinks" data-aria-label="newLinks"><svg aria-hidden="true"><use href="#reload"/></svg><span data-i18n="newLinks"></span></button>
@@ -124,50 +131,109 @@
       <div id="none"><svg aria-hidden="true"><use href="#clock"/></svg><span data-i18n="emptyHistory"></span></div>
     </section>
     <section id="settings" hidden>
-      <label class="setting"><span data-i18n="engineLabel"></span>
-        <select id="destination"><option value="native">Korvi Manager</option><option value="jd">JDownloader</option></select>
-      </label>
-      <div id="managerSetup">
-        <p data-i18n="managerHelp"></p>
-        <button id="launchManager" class="wide" data-i18n="managerOpen"></button>
+      <div class="prefNav" role="group" data-aria-label="settingsTab">
+        <button type="button" id="transferPrefs" aria-controls="transferOptions" aria-pressed="true">
+          <svg aria-hidden="true"><use href="#get"/></svg><span data-i18n="transferPrefs"></span>
+        </button>
+        <button type="button" id="appPrefs" aria-controls="appOptions" aria-pressed="false">
+          <svg aria-hidden="true"><use href="#prefs"/></svg><span data-i18n="appPrefs"></span>
+        </button>
+        <button type="button" id="browserPrefs" aria-controls="captureOptions" aria-pressed="false" data-i18n="capturePrefs"></button>
       </div>
-      <h2 data-i18n="pickFiles"></h2>
-      <p data-i18n="prefHint"></p>
-      <details id="packs"><summary><span data-i18n="packTitle"></span><span id="packSummary"></span></summary>
-        <p data-i18n="packHint"></p>
-        <div class="buttons" id="packTools">
-          <button id="useBrowser" class="mini" data-i18n="useBrowser"></button>
-          <button id="allLanguages" class="mini" data-i18n="allLanguages"></button>
+      <div id="transferOptions" class="prefPage">
+        <div class="prefEngine">
+          <label class="setting"><span data-i18n="engineLabel"></span>
+            <select id="destination"><option value="native">Korvi Manager</option><option value="jd">JDownloader</option></select>
+          </label>
+          <div id="managerSetup">
+            <button id="launchManager" type="button"><svg aria-hidden="true"><use href="#send-icon"/></svg><span data-i18n="managerOpen"></span></button>
+          </div>
         </div>
-        <div id="languages"></div>
-      </details>
-      <label class="setting"><span data-i18n="includeExtras"></span><input type="checkbox" class="switch" id="extras"></label>
-      <h2 data-i18n="automation"></h2>
-      <label class="setting"><span data-i18n="autoSend"></span><input type="checkbox" class="switch" id="auto"></label>
-      <label class="setting" id="torrentSetting"><span data-i18n="autoTorrents"></span><input type="checkbox" class="switch" id="autoTorrents"></label>
-      <label class="setting"><span data-i18n="fallback"></span><input type="checkbox" class="switch" id="fallbackAuto"></label>
-      <details id="account">
-        <summary data-i18n="apiTitle"></summary>
-        <p id="accountState"></p>
-        <form id="signin">
-          <p data-i18n="apiInfo"></p>
-          <input type="email" dir="ltr" id="email" required maxlength="254" autocomplete="off" data-placeholder="apiEmail" data-aria-label="apiEmail">
-          <input type="password" dir="ltr" id="password" autocomplete="off" maxlength="512" required data-placeholder="apiPassword" data-aria-label="apiPassword">
-          <button type="submit" id="connect" class="primary wide" data-i18n="apiConnect"></button>
-        </form>
-        <select id="device" class="wide" data-aria-label="apiDevice" hidden></select>
-        <button type="button" id="disconnect" class="wide" data-i18n="apiDisconnect" hidden></button>
-      </details>
-      <h2 data-i18n="desktopAlerts"></h2>
-      <label class="setting"><span data-i18n="notifyExtract"></span><input id="notifyExtract" class="switch" type="checkbox"></label>
-      <label class="setting"><span data-i18n="notifyStart"></span><input id="notifyStart" class="switch" type="checkbox"></label>
-      <h2 data-i18n="appearance"></h2>
-      <label class="setting"><span data-i18n="language"></span><select id="language"><option value="en">English</option><option value="fr">Français</option><option value="ar">العربية</option></select></label>
-      <label class="setting"><span data-i18n="theme"></span><select id="theme"><option value="system" data-i18n="system"></option><option value="dark" data-i18n="dark"></option><option value="light" data-i18n="light"></option></select></label>
-      <h2 data-i18n="privacy"></h2><label class="setting"><span data-i18n="keepHistory"></span><input type="checkbox" class="switch" id="keepHistory"></label>
-      <button type="button" id="updateCheck" class="wide" data-title="updateCheck" data-aria-label="updateCheck"><svg aria-hidden="true"><use href="#reload"/></svg><span data-i18n="updateCheck"></span></button>
+        <details id="account">
+          <summary data-i18n="apiTitle"></summary>
+          <p id="accountState"></p>
+          <form id="signin">
+            <p data-i18n="apiInfo"></p>
+            <input type="email" dir="ltr" id="email" required maxlength="254" autocomplete="off" data-placeholder="apiEmail" data-aria-label="apiEmail">
+            <input type="password" dir="ltr" id="password" autocomplete="off" maxlength="512" required data-placeholder="apiPassword" data-aria-label="apiPassword">
+            <button type="submit" id="connect" class="primary wide" data-i18n="apiConnect"></button>
+          </form>
+          <select id="device" class="wide" data-aria-label="apiDevice" hidden></select>
+          <button type="button" id="disconnect" class="wide" data-i18n="apiDisconnect" hidden></button>
+        </details>
+        <h2 data-i18n="pickFiles"></h2>
+        <details id="packs"><summary><span data-i18n="packTitle"></span><span id="packSummary"></span></summary>
+          <p data-i18n="packHint"></p>
+          <div class="buttons" id="packTools">
+            <button id="useBrowser" class="mini" data-i18n="useBrowser"></button>
+            <button id="allLanguages" class="mini" data-i18n="allLanguages"></button>
+          </div>
+          <div id="languages"></div>
+        </details>
+        <label class="setting"><span data-i18n="includeExtras"></span><input type="checkbox" class="switch" id="extras"></label>
+        <h2 data-i18n="automation"></h2>
+        <label class="setting"><span data-i18n="autoSend"></span><input type="checkbox" class="switch" id="auto"></label>
+        <label class="setting"><span data-i18n="fallback"></span><input type="checkbox" class="switch" id="fallbackAuto"></label>
+        <label class="setting" id="torrentSetting"><span data-i18n="autoTorrents"></span><input type="checkbox" class="switch" id="autoTorrents"></label>
+        <p id="torrentHelp" data-i18n="managerHelp"></p>
+      </div>
+      <div id="appOptions" class="prefPage" hidden>
+        <h2 data-i18n="appearance"></h2>
+        <label class="setting"><span data-i18n="language"></span><select id="language"><option value="en">English</option><option value="fr">Français</option><option value="ar">العربية</option></select></label>
+        <label class="setting"><span data-i18n="theme"></span><select id="theme"><option value="system" data-i18n="system"></option><option value="dark" data-i18n="dark"></option><option value="light" data-i18n="light"></option></select></label>
+        <h2 data-i18n="desktopAlerts"></h2>
+        <label class="setting"><span data-i18n="notifyExtract"></span><input id="notifyExtract" class="switch" type="checkbox"></label>
+        <label class="setting"><span data-i18n="notifyStart"></span><input id="notifyStart" class="switch" type="checkbox"></label>
+        <p data-i18n="alertScope"></p>
+        <h2 data-i18n="privacy"></h2>
+        <label class="setting"><span data-i18n="keepHistory"></span><input type="checkbox" class="switch" id="keepHistory"></label>
+        <button type="button" id="updateCheck" class="wide" data-title="updateCheck" data-aria-label="updateCheck"><svg aria-hidden="true"><use href="#reload"/></svg><span data-i18n="updateCheck"></span></button>
+      </div>
+      <div id="captureOptions" class="prefPage" hidden>
+        <p data-i18n="captureIntro"></p>
+        <label class="setting"><span><b data-i18n="captureMenuLabel"></b><small data-i18n="captureMenuHelp"></small></span><input type="checkbox" class="switch" id="captureMenu"></label>
+        <label class="setting"><span><b data-i18n="captureMedia"></b><small data-i18n="captureMediaHelp"></small></span><input type="checkbox" class="switch" id="captureMedia"></label>
+        <label class="setting"><span><b data-i18n="captureWatch"></b><small data-i18n="captureWatchHelp"></small></span><input type="checkbox" class="switch" id="captureWatch"></label>
+        <div id="captureRules" hidden>
+          <label class="setting"><span data-i18n="captureDefault"></span><select id="captureDefault">
+            <option value="ask" data-i18n="captureAsk"></option><option value="browser" data-i18n="captureBrowser"></option><option value="korvi">Korvi</option>
+          </select></label>
+          <label class="setting"><span data-i18n="captureMin"></span><input id="captureMin" type="number" min="0" max="1048576" step="1"></label>
+          <label for="captureTypes" data-i18n="captureTypes"></label>
+          <input type="text" id="captureTypes" dir="ltr" maxlength="180" data-placeholder="captureAllTypes" aria-describedby="captureTypeHint" autocomplete="off">
+          <p id="captureTypeHint" data-i18n="captureTypeHint"></p>
+          <h2 data-i18n="captureSites"></h2>
+          <p data-i18n="captureRuleHint"></p>
+          <form id="captureSiteForm">
+            <input id="captureSite" type="text" dir="ltr" placeholder="files.example.com" maxlength="253" data-aria-label="captureSite" required autocomplete="off">
+            <select id="captureChoice" data-aria-label="captureDefault">
+              <option value="default" data-i18n="captureDefault"></option>
+              <option value="ask" data-i18n="captureAsk"></option><option value="browser" data-i18n="captureBrowser"></option><option value="korvi">Korvi</option>
+            </select>
+            <button type="submit" data-i18n="captureAdd"></button>
+          </form>
+          <div id="captureOverrides"></div>
+        </div>
+      </div>
     </section>
   </main>
+  <dialog id="mediaDialog">
+    <div class="line"><h2 data-i18n="captureMedia"></h2><button class="icon" id="closeMedia" data-aria-label="close"><svg aria-hidden="true"><use href="#cross"/></svg></button></div>
+    <p id="mediaHint" role="status"></p>
+    <div id="mediaChoices"></div>
+  </dialog>
+  <section id="capturePrompt" hidden>
+    <h1 data-i18n="captureMenu"></h1>
+    <p id="captureHost" dir="ltr"></p>
+    <label id="captureNameLine"><span data-i18n="captureFile"></span>
+      <input id="captureName" dir="ltr" data-placeholder="captureGuess" maxlength="200" autocomplete="off">
+    </label>
+    <p id="captureStatus" role="status"></p>
+    <div class="buttons">
+      <button type="button" id="captureKeep" data-i18n="close"></button>
+      <button type="button" id="captureSend" class="primary" data-i18n="captureSend" hidden></button>
+    </div>
+  </section>
   <div role="status" id="feedback" hidden></div>
   <template id="row">
     <div class="row">

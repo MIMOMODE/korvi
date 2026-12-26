@@ -8,9 +8,49 @@ namespace Korvi;
 
 static partial class Checks
 {
+    // Called on the Windows Forms test thread, with a fixture root and a fake browser.
+    internal static void VerifyReloadWindow(string parent,Action<Control,string> capture,Action<bool,string> require){
+        var root=Path.Combine(parent,"reload");
+        string source=Path.Combine(parent,"reload-fixture.bin");
+        File.WriteAllText(source,"non-executable fixture");
+        foreach(var target in new[]{SetupBrowser.Zen,SetupBrowser.Firefox}){
+            SetupPackage.InstallInto(root,source,()=>{},target);
+            string manifest=target.Selection(root);
+            var stamp=File.GetLastWriteTimeUtc(manifest);
+            int installs=0,opens=0;
+            using var window=new SetupWindow(root,_=>installs++,(b,_)=>{
+                require(b==target,"Reload opened the wrong browser");
+                opens++;return Task.FromResult(true);
+            },target){StartPosition=FormStartPosition.Manual,Location=new(-5000,-5000)};
+            window.Shown+=(_,_)=>window.BeginInvoke(()=>{
+                require(installs==0 && opens==1 && window.Installed,"Reload uses saved files without reinstalling");
+                require(!window.Controls.OfType<ComboBox>().Single().Visible &&
+                    window.Controls.OfType<TextBox>().Single().Text==manifest &&
+                    window.Controls.OfType<ActionButton>().Any(b=>b.Visible && b.Text=="Open Manager") &&
+                    window.Controls.OfType<ActionButton>().Any(b=>b.Visible && b.Text=="Copy path"),
+                    "The reload shortcut opens the correct guide and offers the manager");
+                require(File.GetLastWriteTimeUtc(manifest)==stamp,"Reload must not overwrite the temporary extension");
+                capture(window,"reload-"+target.ToString().ToLowerInvariant());
+                window.Close();
+            });
+            window.ShowDialog();
+        }
+        File.Delete(SetupBrowser.Zen.Selection(root));
+        using var missing=new SetupWindow(root,_=>throw new Exception("Unexpected repair"),
+            (_,_)=>throw new Exception("Browser opened with missing files"),SetupBrowser.Zen){
+            StartPosition=FormStartPosition.Manual,Location=new(-5000,-5000)};
+        missing.Shown+=(_,_)=>missing.BeginInvoke(()=>{
+            var picker=missing.Controls.OfType<ComboBox>().Single();
+            require(!missing.Installed && picker.Visible && picker.SelectedItem is SetupBrowser.Zen,
+                "Missing manifest offers repair in the correct browser without reinstalling automatically");
+            missing.Close();
+        });
+        missing.ShowDialog();
+    }
+
     static async Task CheckSetup(string parent){
         var root=Path.Combine(parent,"Korvi setup é & tests","Korvi");
-        var source=Path.Combine(parent,"Korvi-Manager-v1.2-setup (2).exe");
+        var source=Path.Combine(parent,"Korvi-Manager-v1.3-setup (2).exe");
         var folder=Path.Combine(root,"extension");
         var manifest=Path.Combine(folder,"manifest.json");
         var exe=Path.Combine(root,"bin","Korvi.Manager.exe");
@@ -18,7 +58,7 @@ static partial class Checks
         var saved=Path.Combine(root,"data","library.v2");
         var marker=Path.Combine(folder,"user.txt");
         File.WriteAllText(source,"manager fixture");
-        Expect(SetupPackage.IsInstaller(source) && SetupPackage.IsInstaller("Korvi-Manager-v1.2-setup.exe") &&
+        Expect(SetupPackage.IsInstaller(source) && SetupPackage.IsInstaller("Korvi-Manager-v1.3-setup.exe") && SetupPackage.IsInstaller("Korvi-Manager-v1.2-setup.exe") &&
             !SetupPackage.IsInstaller("Korvi.Manager.exe") && !SetupPackage.IsInstaller("other-setup.exe.txt"),"Installer detects duplicate download filenames");
         int registrations=0;
         SetupPackage.InstallInto(root,source,()=>registrations++);
@@ -176,6 +216,45 @@ static partial class Checks
                 File.Exists(Path.Combine(fresh,"bin",zen?"native.json":Bridge.FirefoxManifest)) &&
                 File.Exists(nativeFile) && File.Exists(browserManifest),$"Reinstalling {target} preserves the other browser family");
         }
+
+        var menu=Path.Combine(parent,"isolated Programs");
+        var group=Path.Combine(menu,"Korvi");
+        string Shortcut(string title)=>Path.Combine(group,title+".lnk");
+        string manager=Shortcut("Korvi Manager"),setup=Shortcut("Korvi Setup"),
+            zenLink=Shortcut("Reload Korvi in Zen"),firefoxLink=Shortcut("Reload Korvi in Firefox");
+        Expect(new[]{SetupShortcuts.AppId(false,null),SetupShortcuts.AppId(true,null),
+            SetupShortcuts.AppId(true,SetupBrowser.Zen),SetupShortcuts.AppId(true,SetupBrowser.Firefox)}
+            .Distinct().Count()==4,"Manager, setup and browser shortcuts have independent Windows identities");
+        Expect(await Task.Run(()=>SetupShortcuts.Create(menu,root,SetupBrowser.Chrome)) &&
+            SetupShortcuts.PointsTo(manager,exe,"") && SetupShortcuts.PointsTo(setup,exe,"--install") &&
+            !File.Exists(zenLink) && !File.Exists(firefoxLink),"Start entries open the installed manager or setup independently");
+        SetupPackage.InstallInto(root,source,()=>{},SetupBrowser.Zen);
+        Expect(SetupPackage.ReadyToReload(root,SetupBrowser.Zen) && !SetupPackage.ReadyToReload(root,SetupBrowser.Chrome) &&
+            SetupShortcuts.Create(menu,root,SetupBrowser.Zen) && SetupShortcuts.PointsTo(zenLink,exe,"--reload-zen") &&
+            !File.Exists(firefoxLink),"Zen gets a dedicated reload shortcut without adding Firefox");
+        var zenBefore=File.GetLastWriteTimeUtc(zenLink);
+        SetupPackage.InstallInto(root,source,()=>{},SetupBrowser.Firefox);
+        Expect(SetupShortcuts.Create(menu,root,SetupBrowser.Firefox) &&
+            SetupShortcuts.PointsTo(firefoxLink,exe,"--reload-firefox") &&
+            File.GetLastWriteTimeUtc(zenLink)==zenBefore,"Browser changes keep working shortcuts intact");
+        File.Delete(zenLink);
+        Expect(SetupShortcuts.Create(menu,root,SetupBrowser.Chrome) && SetupShortcuts.PointsTo(zenLink,exe,"--reload-zen"),
+            "Setup repairs missing shortcuts for previously installed browsers");
+        Expect(SetupShortcuts.ReloadTarget(["--reload-zen"])==SetupBrowser.Zen &&
+            SetupShortcuts.ReloadTarget(["--reload-firefox"])==SetupBrowser.Firefox &&
+            SetupShortcuts.ReloadTarget(["--reload-zen","--install"])==null &&
+            SetupShortcuts.ReloadTarget(["--install"])==null && SetupShortcuts.ReloadTarget([])==null,
+            "Only exact reload commands open the installed add-on guide");
+        File.Copy(manager,zenLink,true);
+        File.WriteAllText(Path.Combine(group,"keep.txt"),"mine");
+        Expect(!SetupShortcuts.Create(menu,root,SetupBrowser.Zen) && SetupShortcuts.PointsTo(zenLink,exe,"") &&
+            !SetupShortcuts.Create("",root,SetupBrowser.Zen),"A conflicting shortcut or unavailable menu leaves the installed files usable");
+        SetupShortcuts.Remove(menu,root);
+        Expect(!File.Exists(manager) && !File.Exists(setup) && !File.Exists(firefoxLink) &&
+            SetupShortcuts.PointsTo(zenLink,exe,"") && File.Exists(Path.Combine(group,"keep.txt")) && File.Exists(exe),
+            "Unregister removes only Korvi shortcuts with matching targets and arguments");
+        File.Delete(Path.Combine(root,"firefox","src","launch.js"));
+        Expect(!SetupPackage.ReadyToReload(root,SetupBrowser.Zen),"Missing add-on files offer repair instead of a broken reload");
 
         Directory.CreateDirectory(Path.GetDirectoryName(saved)!);
         File.WriteAllText(saved,"user settings and queue");

@@ -104,13 +104,24 @@ sealed partial class TransferList:ListBox
             bool known=painted.TryGetValue(i,out var prior);
             if(known && next==prior)continue;
             var area=GetItemRectangle(i);
-            if(known && prior.State==next.State && prior.Removing==next.Removing && (Items[i] is not Bundle || prior.Detail==next.Detail)){
+            if(known && prior.State==next.State && prior.Removing==next.Removing && prior.Detail==next.Detail){
                 // Leave the name, selection, hover buttons and scroll position alone.
                 int left=(int)(area.Width*.426f);
                 area=Rectangle.FromLTRB(left,area.Top,area.Right-115*DeviceDpi/96,area.Bottom);
             }
             Invalidate(area);
         }
+    }
+    internal string AdviceAt(Point p){
+        var index=IndexFromPoint(p);
+        if(index<0)return "Drag to select files. Hold Ctrl to add to the selection.";
+        if(Items[index] is Bundle batch){
+            var failed=batch.Files.FirstOrDefault(f=>f.State=="Failed" || f.ExtractionFailed);
+            if(failed!=null)return failed.Name+"\n"+failed.Detail+"\nExpand the folder or open Attention to see all affected files.";
+            return "Click the arrow to show files. Double-click a file for details.";
+        }
+        var item=First(Items[index]!);
+        return item.Detail!=""?item.Detail:"Double-click for details. Right-click for actions.";
     }
     static string DefaultAction(Transfer t)=>t.State switch{
         "Paused"=>"resume","Failed" or "Cancelled"=>"retry","Review"=>"review",
@@ -208,11 +219,12 @@ sealed partial class TransferList:ListBox
         string icon=group!=null?"folder":t.Torrent?"torrent":Archives.IsFirst(t.Name)||t.Name.EndsWith(".rar",StringComparison.OrdinalIgnoreCase)?"archive":"file";
         g.IconAt(icon,xIcon+9,23,21,group!=null?Lilac:color);
         g.TextAt(group!=null?t.Title:t.Name,xIcon+50,9,progress-xIcon-70,24,14,Paper,true);
-        g.TextAt(group!=null?frame.Detail:t.FolderName??t.Title,xIcon+50,32,progress-xIcon-70,22,12,group!=null?Lilac:Muted);
+        bool advice=group==null && (frame.State is "Failed" or "Review" || t.ExtractionFailed || t.IssueCode=="NoPeers");
+        g.TextAt(group!=null || advice?frame.Detail:t.FolderName??t.Title,xIcon+50,32,progress-xIcon-70,22,12,advice?Gold:group!=null?Lilac:Muted);
         float bar=stats-progress-30;
         bool checking=group==null && t.Torrent && frame.State=="Checking";
         double pct=checking || (group!=null && frame.Size<=0)?frame.Check:frame.Size>0?Math.Clamp(100.0*frame.Bytes/frame.Size,0,100):-1;
-        string label=frame.Removing?"Removing…":frame.State=="Waiting"?"Retrying":group!=null?frame.State:t.RepairCheckFailed?"Repair failed":t.ExtractionFailed?"Unpack failed":frame.Mirror?"Web mirror":frame.State;
+        string label=frame.Removing?"Removing…":frame.State=="Waiting"?"Retrying":group!=null?frame.State:t.RepairCheckFailed?"Repair failed":t.ExtractionFailed?"Unpack failed":frame.Mirror?"Web mirror":t.IssueCode=="NoPeers"?"No peers":frame.State;
         g.TextAt(label,progress,9,bar-54,22,13,group==null && t.ExtractionFailed?Red:color,true);
         g.TextAt(pct>=0?$"{pct:0.#}%":"—",progress+bar-54,9,54,22,12,Soft,true,StringAlignment.Far);
         g.Box(progress+2,40,bar-2,5,3,Hex(0x343747));
@@ -226,7 +238,7 @@ sealed partial class TransferList:ListBox
             g.TextAt(Korvi.Format.Bytes(frame.Speed)+"/s",stats,33,available*.52f,20,12,Mint);
             g.TextAt("ETA "+Korvi.Format.Eta(frame.Size,frame.Bytes,frame.Speed),stats+available*.48f,33,available*.52f,20,12,Soft,false,StringAlignment.Far);
         }else{
-            string detail=frame.Removing?"Please wait":group!=null?(expanded.Contains(t.Batch)?"Hide files":"Show files"):checking?"Verifying pieces":frame.State=="Paused"?"Paused":
+            string detail=frame.Removing?"Please wait":group!=null?(expanded.Contains(t.Batch)?"Hide files":"Show files"):checking?"Verifying pieces":frame.State=="Paused"?"Paused":advice?"Double-click for details":
                 frame.Detail==""?t.Torrent?"BitTorrent":"HTTPS":frame.Detail;
             g.TextAt(detail,stats,33,available,20,12,Muted);
         }

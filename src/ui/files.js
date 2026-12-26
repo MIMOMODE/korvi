@@ -1,6 +1,6 @@
 import {t} from "../core/i18n.js";
 import {mirrorURL} from "../core/links.js";
-import {outputLink} from "../core/jdownloader.js";
+import {directReady,fileLabel,outputLink} from "../core/jdownloader.js";
 import {active} from "../core/preferences.js";
 
 const $=id=>document.getElementById(id);
@@ -10,7 +10,24 @@ export const label=(phase,native=false)=>native && phase==="sent"?t("managerSent
 
 const provider={filekeeper:"FileKeeper",datanodes:"DataNodes"};
 const missing=["missing","blocked","failed","network","redirect","limited"];
-export const selected=(items,mode)=>items.filter(i=>i.checked && (i.direct || mode!=="readyOnly"));
+export const selected=(items,mode)=>items.filter(i=>i.checked && (mode!=="readyOnly" || directReady(i)));
+
+// A host pause can leave dozens of unvisited rows. Surface the cause before
+// the list, separately from files the host actually reported as missing.
+export function pendingSummary(items,deferredReason){
+  const missing=items.filter(i=>i.checked && !directReady(i));
+  if(!missing.length)return "";
+  const waiting=missing.filter(i=>i.state==="waiting").length;
+  const stop=missing.find(i=>i.state==="blocked" || i.state==="limited")?.state ||
+    (waiting && deferredReason);
+  const first=missing[0];
+  const cause=stop==="blocked"?t("ffVerify"):stop==="limited"?t("ffLimited"):
+    stop || first.state==="network"?t("ffInterrupted"):
+    first.dnIssue?t(first.dnIssue):first.mirrorIssue?translate(first.mirrorIssue):
+    first.state==="missing"?t("ffDeleted"):t("ffPending");
+  return [t("firstMissing",missing.length,translate(fileLabel(first))),
+    waiting?t("ffUntried",waiting):"",cause].filter(Boolean).join(" ");
+}
 
 function shorten(name) {
   return name.length>39 ? name.slice(0,17)+"…"+name.slice(-20) : name;
@@ -19,9 +36,10 @@ function shorten(name) {
 function refreshRow(row,item,mode,busy) {
   const q=selector=>row.querySelector(selector);
   const out=outputLink(item,mode);
-  const failed=!item.direct && (missing.includes(item.state) || !!item.dnIssue || !!item.mirrorError);
-  const state=item.direct ? "ready" : item.state;
-  row.dataset.tone=!item.checked ? "" : item.direct ? "ok" : failed ? "error" : ["loading","recovering","retrying"].includes(state) ? "busy" : "";
+  const ready=directReady(item);
+  const state=ready?"ready":item.state==="ready"?"failed":item.state;
+  const failed=!ready && (missing.includes(state) || !!item.dnIssue || !!item.mirrorError);
+  row.dataset.tone=!item.checked ? "" : ready ? "ok" : failed ? "error" : ["loading","recovering","retrying"].includes(state) ? "busy" : "";
   q(".state").textContent=t(item.checked ? state : "skipped");
   q(".host").textContent=item.external?(item.catalogBytes?"Magnet · Torrents CSV":item.torrent?"BitTorrent":new URL(item.page).hostname):(provider[item.provider || item.onlyMirror] || "FuckingFast")+(item.status ? " · HTTP "+item.status : "");
   q(".pick").checked=item.checked;
@@ -34,7 +52,7 @@ function refreshRow(row,item,mode,busy) {
   else file.href=out || item.page;
   q(".copyOne").disabled=!out;
   q(".copyOne").title=out ? t("copy") : t("unavailable");
-  q(".fix").hidden=busy || !!item.direct || !item.checked;
+  q(".fix").hidden=busy || ready || !item.checked;
   if(!q(".fix").hidden) {
     const fk=mirrorURL(item,"filekeeper"),dn=mirrorURL(item,"datanodes");
     q(".fk").hidden=!fk;
@@ -65,12 +83,12 @@ export function renderFiles(job,lang) {
   let visible=0, checked=0;
   job.items.forEach((item,i)=>{
     const row=rows.children[i];
-    const matches=!kind || item.type===kind || (kind==="ready" && item.direct) || (kind==="todo" && !item.direct);
+    const matches=!kind || item.type===kind || (kind==="ready" && directReady(item)) || (kind==="todo" && item.checked && !directReady(item));
     row.hidden=!(matches && item.name.toLowerCase().includes(search));
     if(row.hidden) return;
     visible++;
     if(item.checked) checked++;
-    const key=[lang,mode,item.checked,item.state,item.direct,item.status,item.provider,item.mirrorError,item.dnIssue,item.dnStarted,
+    const key=[lang,mode,item.name,item.page,item.checked,item.state,item.direct,item.status,item.provider,item.mirrorError,item.dnIssue,item.dnStarted,
       item.mirrors?.filekeeper,item.mirrors?.datanodes,busy].join("|");
     if(row.lastKey===key) return;
     refreshRow(row,item,mode,busy);
@@ -102,7 +120,7 @@ export function renderActions(job,list,pending,busy,manager) {
     value==="page" ? t("pagesHint") :
     value==="readyOnly" ? t("partial",available,list.length) :
     provider[value] ? t("mixed",available,pending,provider[value]) :
-    pending ? t("pending",pending) : "";
+    pending && manager && available ? t("managerPartial",available) : pending ? t("pending",pending) : "";
   for(const id of ["copyAll","save","send"]) $(id).disabled=busy || !list.length || !!(pending && value==="direct");
   if(unavailable || unsupported) $("send").disabled=true;
 }

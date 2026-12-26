@@ -12,6 +12,7 @@ enum CloseAction { Ask, Tray, Exit }
 sealed record Options
 {
     public string? DownloadRoot {get;set;}
+    public Dictionary<string,string> CategoryFolders {get;set;}=new();
     public int Simultaneous {get;set;}=3;
     public int Connections {get;set;}=4;
     public int LimitKiB {get;set;}
@@ -37,6 +38,11 @@ sealed record Options
     public bool CanRun(int hour) => StartHour==EndHour || (StartHour<EndHour
         ? hour>=StartHour && hour<EndHour : hour>=StartHour || hour<EndHour);
     public void Validate(){
+        if(CategoryFolders==null || CategoryFolders.Count>6)throw new InvalidDataException("Invalid category folders");
+        foreach(var (category,location) in CategoryFolders){
+            if(!FileCategories.Known(category))throw new InvalidDataException("Invalid category");
+            DownloadFolders.Normalize(location);
+        }
         if (!Enum.IsDefined(Mode) || !Enum.IsDefined(OnClose) || GamingKiB is <16 or >1000000
             || Simultaneous is <1 or >12 || Connections is <1 or >16 || LimitKiB is <0 or >1000000
             || StartHour is <0 or >23 || EndHour is <0 or >23) throw new InvalidDataException("Invalid settings");
@@ -67,6 +73,10 @@ sealed class Transfer
     public RepackSelection? Selection {get;set;}
     public string? TorrentSummary {get;set;}
     public bool Torrent {get;set;}
+    [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)] public StreamChoice? StreamChoice {get;set;}
+    [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingDefault)] public bool Captured {get;set;}
+    [JsonIgnore] internal PreparedFile? Prepared;
+    [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)] public CaptureIdentity? ExpectedFile {get;set;}
     public bool AllowMetadata {get;set;}
     public bool HasArchive {get;set;}
     [JsonIgnore] public bool MetadataReview=>Torrent && !AllowMetadata && Sources.Length>0 && Sources[0].StartsWith("magnet:",StringComparison.OrdinalIgnoreCase);
@@ -87,6 +97,7 @@ sealed class Transfer
     [JsonIgnore] public bool UsingMirror=>State=="Downloading" && Environment.TickCount64<Interlocked.Read(ref MirrorUntil);
     public string State {get;set;}="Queued";
     public string Detail {get;set;}="";
+    [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)] public string? IssueCode {get;set;}
     public long Size {get;set;}
     public long Bytes {get=>Interlocked.Read(ref downloaded);set=>Interlocked.Exchange(ref downloaded,value);}
     long downloaded;
@@ -174,7 +185,7 @@ static partial class Guard
     }
     public static void Payload(string name){
         FileName(name);
-        if(!Regex.IsMatch(name,@"\.(zip|7z|rar|bin|iso|dat|tar|gz|bz2|xz|zst|[0-9]{3}|torrent|pdf|mp4|mkv|flac|mp3|png|jpe?g|webp|txt)$",RegexOptions.IgnoreCase)
+        if(!Regex.IsMatch(name,@"\.(zip|7z|rar|bin|iso|dat|tar|gz|bz2|xz|zst|[0-9]{3}|torrent|pdf|mp4|mkv|webm|m4a|mov|m4v|ogg|opus|wav|aac|ts|mka|vtt|srt|flac|mp3|png|jpe?g|webp|txt)$",RegexOptions.IgnoreCase)
            || Regex.IsMatch(name,@"\.(exe|scr|cmd|lnk|url|bat|ps1|js|vbs|msi|hta|com|pif|dll|cpl|reg)\.",RegexOptions.IgnoreCase))
             throw new InvalidDataException("Executable or unsupported file. Choose a data archive.");
     }

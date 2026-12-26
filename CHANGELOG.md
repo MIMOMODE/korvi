@@ -1,5 +1,18 @@
 # Release history
 
+## 1.3 · Browser downloads, media tools and batch recovery
+
+[Download Korvi 1.3](https://github.com/MIMOMODE/korvi/releases/tag/v1.3) · [Release notes and verification](docs/RELEASE-1.3.md) · [Illustrated guide in French](docs/GESTIONNAIRE-FR.md)
+
+- Opt in to a link menu, a scan of visible media sources in the current tab and ordinary HTTPS downloads on selected sites. A two-step handoff checks for actual file data and a saved queue entry before cancelling a paused browser transfer.
+- Import pasted links or TXT lists, fix filenames, check headers and choose category folders in Manager. Preview a redacted transfer report before copying it.
+- Save supported unencrypted HLS/DASH videos on demand. Extract a local audio track or convert to MP3, AAC, Opus, FLAC or WAV with separately configured FFmpeg and FFprobe.
+- Share HTTP connection limits across downloads, test lower parallelism on sustained transfers with stable throughput, slow down after host throttling and account for Windows timer rounding in Gaming mode.
+
+- Separate Start menu entries open Manager, Setup or the Zen/Firefox reload guide. A temporary add-on still needs to be loaded each time the browser restarts.
+- Retry transient link failures, identify missing files, report batch refusals by file number and show the schedule or torrent issue in the popup.
+- Summarize failures by batch and space Windows alerts. Split desktop and extension settings by task and validate manual transfers in place.
+
 ## 1.2 · Automatic retries, Brave and Zen support
 
 [Download Korvi 1.2](https://github.com/MIMOMODE/korvi/releases/tag/v1.2) · [Release notes and verification](docs/RELEASE-1.2.md)

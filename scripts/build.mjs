@@ -62,7 +62,13 @@ export async function bundle({firefox=false}={}) {
     delete manifest.minimum_chrome_version;
     delete manifest.version_name;
     manifest.background={scripts:[manifest.background.service_worker],type:"module"};
-    manifest.browser_specific_settings={gecko:{id:"korvi@mimomode.github.io",strict_min_version:"140.0"}};
+    manifest.browser_specific_settings={gecko:{
+      id:"korvi@mimomode.github.io",strict_min_version:"140.0",
+      data_collection_permissions:{
+        required:["browsingActivity","websiteContent","websiteActivity"],
+        optional:["personallyIdentifyingInfo","authenticationInfo"]
+      }
+    }};
     entries.set("manifest.json",Buffer.from(JSON.stringify(manifest,null,2)+"\n"));
   }
   const catalog={name:manifest.name,version:manifest.version,files:{}};
@@ -78,12 +84,14 @@ export async function bundle({firefox=false}={}) {
 }
 
 if(process.argv[1] && pathToFileURL(resolve(process.argv[1])).href===import.meta.url) {
-  const {data,index,file}=await bundle();
+  const gecko=process.argv.includes("--gecko");
+  const {data,index,file:archive}=await bundle({firefox:gecko});
+  const file=gecko?archive.replace(".zip","-gecko-unsigned.zip"):archive;
   if (process.argv.includes("--check")) {
     assert.deepEqual(await readFile(join(root,CATALOG)),index,"Rebuild release-files.json with npm run build");
   } else {
     await mkdir(join(root,"dist"),{recursive:true});
-    await writeFile(join(root,CATALOG),index);
+    if(!gecko)await writeFile(join(root,CATALOG),index);
     await writeFile(join(root,"dist",file),data);
     await writeFile(join(root,"dist",file+".sha256"),await sha256(data)+"  "+file+"\n");
   }

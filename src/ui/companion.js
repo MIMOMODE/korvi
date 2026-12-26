@@ -2,6 +2,7 @@ import {t,language} from "../core/i18n.js";
 import {active} from "../core/preferences.js";
 import {coverURL} from "../core/links.js";
 import {label} from "./files.js";
+import {accountPermission} from "../core/myjd.js";
 
 const $=id=>document.getElementById(id);
 const element=(tag,cls,text)=>{
@@ -238,12 +239,14 @@ export function bindCompanion(command,configure,showPanel,feedback){
       renderConnection();
     }
   }
-  $("signin").onsubmit=event=>{
+  $("signin").onsubmit=async event=>{
     event.preventDefault();
     const password=$("password").value;
     $("password").value="";
-    account("connect",{email:$("email").value,password});
+    const email=$("email").value;
     $("email").value="";
+    if(!await accountPermission(true))return feedback(t("accountPermission"),true);
+    await account("connect",{email,password});
   };
   $("disconnect").onclick=()=>account("disconnect");
   $("device").onchange=e=>account("device",{device:e.target.value});

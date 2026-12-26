@@ -95,6 +95,11 @@ static class Ink
                 L(5,11,9,11);L(7,9,7,13);Dot(15,12,1);Dot(18,10,1);break;
             case "file":Lines(new(5,2),new(14,2),new(19,7),new(19,22),new(5,22),new(5,2));Lines(new(14,2),new(14,8),new(19,8));L(9,13,15,13);L(9,17,13,17);break;
             case "archive":g.DrawRectangle(pen,3,4,18,5);Lines(new(5,10),new(5,20),new(19,20),new(19,10));L(10,13,14,13);break;
+            case "links":
+                g.DrawArc(pen,2,7,10,10,45,270);g.DrawArc(pen,12,7,10,10,225,270);L(8,12,16,12);break;
+            case "media":
+                Lines(new(3,4),new(21,4),new(21,20),new(3,20),new(3,4));
+                g.FillPolygon(fill,new PointF[]{new(9,8),new(16,12),new(9,16)});break;
             case "info":g.DrawEllipse(pen,3,3,18,18);Dot(12,8,1);L(12,11,12,16);break;
         }
         g.Restore(saved);

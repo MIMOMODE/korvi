@@ -78,10 +78,19 @@ static class SetupPackage
             throw new InvalidDataException("This folder contains a different browser extension.");
     }
 
-    public static void Install(SetupBrowser target){
+    internal static bool ReadyToReload(string root,SetupBrowser target){
+        if(!target.IsGecko())return false;
+        string folder=Path.Combine(root,target.Folder());
+        return File.Exists(target.Selection(root)) && File.Exists(Path.Combine(folder,"src","launch.js")) &&
+            File.Exists(Path.Combine(folder,"index.html")) && File.Exists(Path.Combine(root,"bin",Bridge.FirefoxManifest));
+    }
+
+    public static bool Install(SetupBrowser target){
         using var mutex=new Mutex(true,@"Local\"+Bridge.Pipe+".Install",out bool first);
         if(!first)throw new IOException("Another Korvi installer is already running.");
         InstallInto(Bridge.Root,Environment.ProcessPath!,()=>Bridge.Register(target),target);
+        // Start menu policy may block shortcuts even when installation succeeded.
+        return SetupShortcuts.Create(SetupShortcuts.Programs,Bridge.Root,target);
     }
 
     static void CheckPath(string root,string relative){

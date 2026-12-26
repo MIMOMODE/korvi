@@ -26,7 +26,20 @@ async function crypt(token,bytes,operation){
   return new Uint8Array(await crypto.subtle[operation]({name:"AES-CBC",iv:token.slice(0,16)},key,bytes));
 }
 
+// Only the optional remote MyJDownloader account uses identity data.
+// Check consent on every call, including sessions restored after revocation.
+export async function accountPermission(prompt=false,api=globalThis.browser){
+  if(!api?.runtime?.getManifest?.().browser_specific_settings?.gecko?.data_collection_permissions)return true;
+  const required=["personallyIdentifyingInfo","authenticationInfo"];
+  try{
+    if(prompt)return await api.permissions.request({data_collection:required});
+    const granted=(await api.permissions.getAll()).data_collection;
+    return required.every(key=>granted?.includes(key));
+  }catch{return false;}
+}
+
 async function request(path,key,rid,init={}) {
+  if(!await accountPermission())throw problem("accountPermission");
   try {
     const res=await fetch(endpoint+path,{...options,...init,signal:AbortSignal.timeout(18000)});
     if(res.status===403 || res.status===401) throw problem("apiLogin");

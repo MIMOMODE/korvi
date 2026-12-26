@@ -24,7 +24,8 @@ sealed partial class Manager
             t.ActiveSource=(first+offset)%t.Sources.Length;
             var options=Settings;
             try{
-                await http.Fetch(t,folder,options.Streams,ct,options.Mode==DownloadMode.FullSpeed);
+                if(t.StreamChoice!=null)await http.FetchStream(t,folder,options.Streams,ct);
+                else await http.Fetch(t,folder,options.Streams,ct,options.Mode==DownloadMode.FullSpeed);
                 return null;
             }catch(Exception error) when(!ct.IsCancellationRequested &&
                 error is HttpRequestException or OperationCanceledException or InvalidDataException){
@@ -52,15 +53,6 @@ sealed partial class Manager
         _=>Recovery.Stop
     };
 
-    static string HttpDetail(Exception error)=>error switch{
-        OperationCanceledException=>"Transfer timed out",
-        HostPageException=>"The host returned a web page",
-        HttpRequestException {StatusCode:{} status}=>"HTTP "+(int)status,
-        HttpRequestException=>"Connection failed",
-        InvalidDataException e when e.Message.Length<160=>e.Message,
-        _=>"Invalid data"
-    };
-
     // Called under the queue lock after all streams have closed. No worker,
     // network connection or download slot is held while the file waits.
     static void RecoverHttp(Transfer t,Exception error,DateTime now){
@@ -70,7 +62,7 @@ sealed partial class Manager
         bool renew=t.NeedsRenewal() && (kind==Recovery.RenewLink ||
             kind==Recovery.Retry && t.RetryCount is 2 or 4);
         if(t.RetryCount>=RetrySeconds.Length || kind==Recovery.Stop || kind==Recovery.RenewLink && !renew){
-            t.State="Failed";t.Detail=HttpDetail(error);
+            t.State="Failed";t.IssueCode=ErrorAdvice.Code(error);t.Detail=ErrorAdvice.Explain(error);
             return;
         }
         t.RetryCount++;

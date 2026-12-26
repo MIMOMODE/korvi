@@ -33,12 +33,12 @@ internal static class BrowserSetup
     public static string[] Steps(this SetupBrowser browser)=>browser.IsGecko()
         ? [$"In {browser}, open the temporary add-ons section.",
            "Click Load Temporary Add-on… and paste this file path.",
-           $"Click Open. Repeat after restarting {browser}."]
+           "Click Open. Keep this file for next time."]
         : [$"On the {browser} Extensions page, turn on Developer mode.",
            "Click Load unpacked. Paste this path in the folder picker.",
            "Click Select Folder. Keep the folder in place."];
     public static string Note(this SetupBrowser browser)=>browser.IsGecko()
-        ? $"The files stay here. {browser} unloads the temporary add-on on restart."
+        ? $"After restart, use Start → Reload Korvi in {browser}. No reinstall needed."
         : "Already loaded from this folder? Click Reload on the Korvi card.";
 
     internal static byte[] GuideContent(SetupBrowser browser,string root){
@@ -61,7 +61,11 @@ internal static class BrowserSetup
         <pre><code>{{System.Net.WebUtility.HtmlEncode(browser.Selection(root))}}</code></pre></li>
         <li>{{steps[2]}}</li></ol>
         <p>{{browser.Note()}}</p>
-        <p>In Korvi, choose Settings → Open Korvi Manager to check the connection.</p></main></html>
+        <p>Open <b>Korvi Manager</b> from Start to manage downloads directly.
+        Use <b>Korvi Setup</b> to add another browser.</p>
+        <p>If the shortcuts are missing, open this file directly for your downloads.</p>
+        <pre><code>{{System.Net.WebUtility.HtmlEncode(Path.Combine(root,"bin","Korvi.Manager.exe"))}}</code></pre>
+        <p>Keep your Korvi folder in AppData. It holds your settings and queue.</p></main></html>
         """);
     }
 

@@ -14,12 +14,19 @@ sealed class RateLimit
     long next;
     int lastRate;
     public Task Wait(int count,int kib,CancellationToken ct){
+        if(ct.IsCancellationRequested)return Task.FromCanceled(ct);
         if(kib<=0) return Task.CompletedTask;
         lock(gate){
             long now=Stopwatch.GetTimestamp();
             if(lastRate!=kib){lastRate=kib;next=now;}
-            next=Math.Max(now,next)+ (long)count*Stopwatch.Frequency/(1024L*kib);
-            return Task.Delay(TimeSpan.FromSeconds((double)(next-now)/Stopwatch.Frequency),ct);
+            // Windows can round many sub-16 ms sleeps up to one timer tick.
+            // Carry that oversleep across all streams, but never bank more
+            // than 32 ms during an idle transfer. Batch tiny waits as well.
+            long credit=Stopwatch.Frequency*32/1000;
+            next=Math.Max(now-credit,next)+(long)count*Stopwatch.Frequency/(1024L*kib);
+            long ahead=next-now;
+            if(ahead<Stopwatch.Frequency*8/1000)return Task.CompletedTask;
+            return Task.Delay((int)Math.Ceiling(ahead*1000.0/Stopwatch.Frequency),ct);
         }
     }
 }
@@ -28,11 +35,12 @@ sealed partial class HttpTransfers : IDisposable
 {
     readonly HttpClient client;
     readonly RateLimit limiter=new();
+    readonly RangeTuning tuning=new();
     readonly Func<int> rate;
     public HttpTransfers(Func<int> rate, HttpMessageHandler? testHandler=null){
         this.rate=rate;
-        client=new(testHandler ?? new SocketsHttpHandler {
-            AllowAutoRedirect=false, UseCookies=false, UseProxy=false,
+        client=new(new HttpBudget(testHandler ?? new SocketsHttpHandler {
+            AllowAutoRedirect=false, UseCookies=false, UseProxy=false, MaxConnectionsPerServer=16,
             ConnectTimeout=TimeSpan.FromSeconds(15), PooledConnectionLifetime=TimeSpan.FromMinutes(4),
             ConnectCallback=async(ctx,ct)=>{
                 // Resolve and pin the public endpoint on every new connection.
@@ -47,7 +55,7 @@ sealed partial class HttpTransfers : IDisposable
                 }
                 throw new HttpRequestException("No public endpoint");
             }
-        }){Timeout=Timeout.InfiniteTimeSpan};
+        })){Timeout=Timeout.InfiniteTimeSpan};
         client.DefaultRequestHeaders.UserAgent.ParseAdd($"Korvi/{typeof(HttpTransfers).Assembly.GetName().Version!.ToString(2)}");
     }
     public void Dispose()=>client.Dispose();
@@ -74,10 +82,12 @@ sealed partial class HttpTransfers : IDisposable
                     throw new RetryAfterException(response.StatusCode,until);
                 }
                 response.EnsureSuccessStatusCode();
-                string? type=response.Content.Headers.ContentType?.MediaType;
+                if(response.StatusCode is not (HttpStatusCode.OK or HttpStatusCode.PartialContent))
+                    throw new InvalidDataException("Unexpected HTTP response");
+                string? type=response.Content.Headers.ContentType?.MediaType?.ToLowerInvariant();
                 if(type is "text/html" or "application/xhtml+xml")throw new HostPageException();
                 if(type is "application/javascript" or "application/json"
-                    or "application/x-msdownload" || response.Content.Headers.ContentEncoding.Count>0)
+                    or "application/x-msdownload" or "application/x-dosexec" or "application/x-executable" || response.Content.Headers.ContentEncoding.Count>0)
                     throw new InvalidDataException("The host returned a page or executable");
                 return response;
             } catch {response.Dispose();throw;}
@@ -135,15 +145,27 @@ sealed partial class HttpTransfers : IDisposable
         item.State="Connecting";
         bool checkSaved=item.PartCount is >=1 and <=16 && item.Size>0 && item.Validator!=null;
         long? requestedEnd=checkSaved ? 0 : streams==1 ? null : FirstBlock-1;
-        using var first=await Get(source,0,requestedEnd,ct);
+        using var prepared=Interlocked.Exchange(ref item.Prepared,null);
+        var initial=prepared?.Claim(requestedEnd);
+        using var first=initial??await Get(source,0,requestedEnd,ct,allowRedirects:item.ExpectedFile==null);
         bool ranges=first.StatusCode==HttpStatusCode.PartialContent;
         long total=(ranges?first.Content.Headers.ContentRange?.Length:first.Content.Headers.ContentLength) ?? 0;
         if(ranges) CheckRange(first,0,Math.Min(total-1,requestedEnd??long.MaxValue),null);
         var tag=Tag(first);
+        // After pause, restart or a mode change the held response may have
+        // expired. Never substitute a different object for a browser receipt.
+        if(item.ExpectedFile is {} expected && (expected.Length>0 && total!=expected.Length ||
+           expected.Tag!=null && expected.Tag!=tag || expected.Name!=HeaderName(first)))
+            throw new InvalidDataException("The remote file changed");
         var validator=item.Sha256 ?? (tag==null?null:source.Host+"|"+tag);
         bool resume=checkSaved && ranges && item.Validator==validator && total==item.Size;
         bool useFirst=!ranges || !checkSaved;
         int count=resume ? item.PartCount : ranges ? Parts(total,streams) : 1;
+        // Preserve saved boundaries and explicit rate limits. Only compare
+        // new, sustained transfers with similar sizes from the same host.
+        using var sample=!checkSaved && count>=4 && rate()==0
+            ? tuning.Start((first.RequestMessage?.RequestUri??source).IdnHost,count,fullSpeed,total) : null;
+        if(sample!=null)count=sample.Count;
         long prefix=resume ? item.FirstPartSize : useFirst && count>1 ? FirstBlock : 0;
         if(prefix<0 || prefix>0 && (count<2 || prefix>=total))throw new InvalidDataException("Invalid partial layout");
         if(!useFirst)first.Dispose();
@@ -191,7 +213,7 @@ sealed partial class HttpTransfers : IDisposable
                 long offset=start+saved;
                 item.AddBytes(saved);
                 if(total>0 && offset==end)return;
-                using var res=index==0 && useFirst ? first : await Get(source,offset,end-1,token);
+                using var res=index==0 && useFirst ? first : await Get(source,offset,end-1,token,allowRedirects:item.ExpectedFile==null);
                 if(ranges){
                     CheckRange(res,offset,end-1,total);
                     if(tag!=null && tag!=Tag(res)) throw new InvalidDataException("The remote file changed");
@@ -202,6 +224,8 @@ sealed partial class HttpTransfers : IDisposable
                 using var input=body;
                 int capacity=target==null?65536:131072;
                 int pending=0;
+                // Replay the probe bytes once, then continue the same response body.
+                var preview=index==0 && initial!=null ? prepared!.Prefix : null;
                 var buffer=System.Buffers.ArrayPool<byte>.Shared.Rent(capacity);
                 try{
                     using var idle=CancellationTokenSource.CreateLinkedTokenSource(token);
@@ -213,7 +237,13 @@ sealed partial class HttpTransfers : IDisposable
                         int n;
                         // ResponseHeadersRead exposes socket failures as IOExceptions.
                         // Only translate the network read. Disk errors must stay terminal.
-                        try{n=await input.ReadAsync(buffer.AsMemory(pending,size),idle.Token);}
+                        try{
+                            if(preview!=null){
+                                preview.CopyTo(buffer,pending);
+                                n=preview.Length;
+                                preview=null;
+                            }else n=await input.ReadAsync(buffer.AsMemory(pending,size),idle.Token);
+                        }
                         catch(IOException e){throw new HttpRequestException("Response interrupted",e);}
                         idle.CancelAfter(Timeout.Infinite);
                         if(n==0)break;
@@ -303,8 +333,10 @@ sealed partial class HttpTransfers : IDisposable
         ct.ThrowIfCancellationRequested();
         File.Move(joined,output);
         if(count>1 && !direct)for(int i=0;i<count;i++)File.Delete(Chunk(i));
+        if(sample!=null && rate()==0)sample.Completed=true;
     }
     public static void CheckContent(ReadOnlySpan<byte> bytes){
+        if(bytes.StartsWith(Encoding.UTF8.Preamble))bytes=bytes[Encoding.UTF8.Preamble.Length..];
         var prefix=Encoding.ASCII.GetString(bytes[..Math.Min(512,bytes.Length)]).TrimStart();
         if(prefix.StartsWith("MZ",StringComparison.Ordinal) ||
             Regex.IsMatch(prefix,@"^(?:<!doctype\s+html|<html|<script|@echo off|#!)",RegexOptions.IgnoreCase))

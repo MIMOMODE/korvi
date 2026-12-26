@@ -46,6 +46,10 @@ test("the Firefox event page uses the same reviewed scripts, version and permiss
   const firefox=await bundle({firefox:true});
   const gecko=firefox.manifest.browser_specific_settings.gecko;
   assert.equal(gecko.id,"korvi@mimomode.github.io");
+  assert.deepEqual(gecko.data_collection_permissions,{
+    required:["browsingActivity","websiteContent","websiteActivity"],
+    optional:["personallyIdentifyingInfo","authenticationInfo"]
+  });
   assert.equal(firefox.manifest.version,version);
   assert.deepEqual(firefox.manifest.background,{scripts:["src/launch.js"],type:"module"});
   assert.equal(firefox.manifest.key,undefined);

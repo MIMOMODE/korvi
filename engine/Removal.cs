@@ -29,7 +29,10 @@ sealed partial class Manager
                 if(t.Busy){
                     t.Requested="Cancelled";
                     t.Stop!.Cancel();
-                }else if(t.State!="Complete") t.State="Cancelled";
+                }else if(t.State!="Complete"){
+                    Interlocked.Exchange(ref t.Prepared,null)?.Dispose();
+                    t.State="Cancelled";
+                }
             }
             Changed?.Invoke();
         }
@@ -103,6 +106,7 @@ sealed partial class Manager
                     throw new IOException("A completed file changed on disk. It was kept.");
                 DeleteFile(output);
             }
+            if(job.StreamChoice!=null)HttpTransfers.DeleteStreamFiles(job,folder);
             var prefix=Path.Combine(folder,".fg-"+job.Id);
             for(int i=0;i<16;i++)DeleteFile(prefix+"."+i);
             foreach(string suffix in new[]{".assembling",".partial",".partial.ranges",".partial.ranges.new"})

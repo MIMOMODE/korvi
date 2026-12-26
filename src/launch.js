@@ -1,4 +1,6 @@
+import {captureWorker} from "./core/capture-worker.js";
 import {createNative,reconcileTransfer} from "./core/native.js";
+import {directReady} from "./core/jdownloader.js";
 import {sites} from "./core/sources.js";
 import {chooseLanguage,problem,msg} from "./core/i18n.js";
 import {sourceURL,mirrorURL} from "./core/links.js";
@@ -24,6 +26,8 @@ const native=createNative(async status=>{
   if(!controller && reconcileTransfer(job,status))await save();
   else if(cached)await chrome.storage.session.set({results});
 });
+const capture=captureWorker(chrome,native);
+const captureReady=capture.init().catch(()=>{});
 const matches=sites.map(host=>"https://"+host+"/*");
 let job,settings,history,controller,timer,lastHistory=0;
 let writes=Promise.resolve();
@@ -32,7 +36,7 @@ async function badge() {
   let text="",color="#4164ed";
   if(job){
     const list=chosen(job);
-    const done=list.filter(i=>i.direct).length;
+    const done=list.filter(directReady).length;
     if(job.phase==="jdWait") text="JD";
     else if(active(job.phase)) text=list.length ? Math.floor(done*100/list.length)+"%" : "…";
     else if(["sent","complete"].includes(job.phase)) {text="✓";color="#007764";}
@@ -345,7 +349,7 @@ async function dispatch(action,sender) {
   switch(action.type){
     case "fitGirlTorrent": {
       if(!settings.manager || !job.fitGirlTorrent || job.submitted || action.confirmed!==true ||
-          !job.items.some(i=>i.checked && !i.direct))throw problem("badUrl");
+          !job.items.some(i=>i.checked && !directReady(i)))throw problem("badUrl");
       job.settings={...job.settings,manager:true};
       start({type:"fitGirlTorrent"});
       return;
@@ -371,7 +375,7 @@ async function dispatch(action,sender) {
     }
     case "select":
       for(const i of action.indices) if(job.items[i]) job.items[i].checked=!!action.value;
-      job.phase=chosen(job).length && chosen(job).every(i=>i.direct) ? "complete" : "partialJob";
+      job.phase=chosen(job).length && chosen(job).every(directReady) ? "complete" : "partialJob";
       break;
     case "retry":
     case "backup":
@@ -398,7 +402,7 @@ async function dispatch(action,sender) {
     case "import":
       if(!item?.dnStarted || !dataNodesDirect(action.link)) throw problem("dnMismatch");
       Object.assign(item,{direct:action.link,state:"ready",provider:"datanodes",dnIssue:"",mirrorError:""});
-      job.phase=chosen(job).every(i=>i.direct) ? "complete" : "partialJob";
+      job.phase=chosen(job).every(directReady) ? "complete" : "partialJob";
       job.problem=null;
       break;
     default: throw problem("badUrl");
@@ -410,6 +414,13 @@ async function dispatch(action,sender) {
 // message port so closing a popup cannot cancel a job or trigger a second one.
 let queue=Promise.resolve();
 chrome.runtime.onMessage.addListener((action,sender,respond)=>{
+  // A browser pause needs an immediate answer even if a game command is busy.
+  if(["captureInfo","captureAccept","captureMedia"].includes(action?.type)){
+    captureReady.then(()=>capture.handle(action,sender)).then(
+      data=>respond({ok:true,data}),error=>respond({ok:false,detail:error.detail || msg("captureGone")})
+    ).catch(()=>{});
+    return true;
+  }
   queue=queue.then(()=>dispatch(action,sender)).then(
     data=>respond({ok:true,data}),error=>respond({ok:false,detail:error.detail || msg("extractFailed")})
   ).catch(()=>{});

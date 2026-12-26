@@ -20,21 +20,25 @@ static class Program
             return 0;
         }
 #if DEBUG
+        if(args.Length==2 && args[0]=="--test-capture")return Checks.CapturePipe(args[1]).GetAwaiter().GetResult();
         if(args.Length==2 && args[0]=="--test")return Checks.Run(args[1]).GetAwaiter().GetResult();
 #endif
         if(args.Length==2 && args[0]=="--verify-package")return SetupPackage.Matches(args[1])?0:2;
+        var reload=SetupShortcuts.ReloadTarget(args);
+        bool installing=reload!=null || args.Contains("--install") || SetupPackage.IsInstaller(Environment.ProcessPath!);
+        SetupShortcuts.SetIdentity(installing,reload);
         ApplicationConfiguration.Initialize();
 #if DEBUG
         if(args.Length==2 && args[0]=="--visual")return Window.TestView(args[1]);
 #endif
-        bool installing=args.Contains("--install") || SetupPackage.IsInstaller(Environment.ProcessPath!);
         try {
             if(args.SequenceEqual(["--unregister"])){
                 Bridge.Unregister();
+                SetupShortcuts.Remove(SetupShortcuts.Programs,Bridge.Root);
                 return 0;
             }
             if(installing){
-                using var setup=new SetupWindow();
+                using var setup=new SetupWindow(reload);
                 Application.Run(setup);
                 return setup.Installed?0:1;
             }

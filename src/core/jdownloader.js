@@ -1,5 +1,5 @@
 import {externalLink} from "./sources.js";
-import {problem} from "./i18n.js";
+import {msg,problem} from "./i18n.js";
 import {directURL,mirrorNames,mirrorURL} from "./links.js";
 
 import {signedFileKeeperURL} from "./filekeeper.js";
@@ -20,6 +20,19 @@ export function outputLink(item,mode) {
   return null;
 }
 
+export const directReady=item=>!!item.direct && !!outputLink(item,"direct");
+
+export function fileLabel(item){
+  const name=typeof item.name==="string"?item.name.trim():"";
+  if(!name || /(?:https?:\/\/|magnet:\?)/i.test(name))return msg("managerMissingName");
+  return name.length>96?name.slice(0,45)+"…"+name.slice(-50):name;
+}
+
+export function missingLinks(items){
+  const missing=items.filter(item=>!directReady(item));
+  return missing.length?problem("firstMissing",missing.length,fileLabel(missing[0])):problem("jdMissing");
+}
+
 export function exportText(items,mode,{forJDownloader=false}={}) {
   if (!items.length) throw problem("choose");
   return items.map(item=>{
@@ -28,7 +41,7 @@ export function exportText(items,mode,{forJDownloader=false}={}) {
       if(item.torrent && forJDownloader) throw problem("torrentOnly");
       return forJDownloader?"directhttp://"+link:link;
     }
-    if (!link) throw problem("jdMissing");
+    if (!link) throw missingLinks(items);
     // Signed URLs often end in a token, with no file extension. Tell
     // LinkGrabber to use DirectHTTP, leaving host pages and TXT exports intact.
     if (mode !== "page" && item.direct) return forJDownloader ? "directhttp://" + link : link;

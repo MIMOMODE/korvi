@@ -254,6 +254,71 @@ dialog[open]::backdrop {animation:appear .17s ease-out}
 .managed .line>span {color:var(--positive);font-weight:600}
 .managed .transferTitle {margin:0;flex:1}
 #nativeCurrent:not(:empty) ~ #progress {display:none}
-#managerSetup {padding-bottom:16px}
-#settings #launchManager {margin-top:8px}
+/* Compact preferences share the popup's fixed scroll area and reading direction. */
+#settings {padding-top:0;scroll-padding-top:60px}
+.prefNav {display:grid;grid-template-columns:auto auto auto;gap:4px;position:sticky;top:0;z-index:2;
+  padding:4px;background:var(--paper);border-top:12px solid var(--bg);border-bottom:9px solid var(--bg);
+  border-radius:14px/24px}
+.prefNav button {border-color:transparent;background:transparent;font-weight:620;
+  font-size:12.5px;padding:0 5px;gap:6px;color:var(--quiet)}
+.prefNav button[aria-pressed=true] {background:var(--wash);color:var(--accent)}
+.prefNav svg,#launchManager svg {width:15px;height:15px}
+#settings .prefPage h2 {font-size:14px;margin:15px 0 2px;letter-spacing:-.15px}
+#settings #appOptions h2:first-child {margin-top:4px}
+#settings .setting {padding:8px 1px;font-size:13px;line-height:1.34;font-weight:480;gap:16px}
+#settings .setting:hover,#settings summary:hover {color:var(--accent)}
+#settings .setting:has(select) {padding-block:6px}
+#settings .setting select {max-width:51%;font-weight:600}
+#settings details summary {line-height:25px;color:var(--ink);font-weight:480}
+#settings details {margin:0;padding:1px 1px 3px}
+#settings #packs summary {list-style:none}
+#packs summary::-webkit-details-marker {display:none}
+#packSummary {max-width:55%;font-weight:600}
+#packSummary::after {content:"";display:inline-block;border:solid currentColor;border-width:0 1.5px 1.5px 0;
+  transform:translateY(-2px) rotate(45deg);width:6px;height:6px;margin-inline:10px 3px}
+#packs[open] #packSummary::after {transform:rotate(225deg)}
+#languages label {min-height:26px}
+#settings .prefEngine {display:flex;align-items:center;justify-content:space-between;gap:8px;
+  border-bottom:1px solid var(--edge);padding-bottom:6px}
+#settings .prefEngine .setting {display:grid;flex:1;min-width:0;border:0;gap:4px}
+#settings .prefEngine .setting>span {font-size:12px;font-weight:600;color:var(--quiet)}
+#settings .prefEngine select {width:100%;max-width:none}
+#managerSetup {align-self:end;margin-bottom:6px}
+#settings #launchManager {color:var(--accent);gap:6px;padding:0 10px;font-size:12px}
+#torrentSetting[hidden]+#torrentHelp {display:none}
+#settings .prefPage>p {font-size:12px;line-height:1.45;margin-top:7px}
+#settings .prefPage>label:last-of-type {border-bottom:0}
+#settings #updateCheck {margin-top:12px}
+@media (prefers-reduced-motion:no-preference){
+  .prefPage:not([hidden]) {animation:prefReveal .16s ease-out}
+  @keyframes prefReveal {from {opacity:.45;transform:translateY(3px)}}
+}
 .brand small {font-size:10px}
+
+/* Optional browser integration, grouped independently of the game settings. */
+#captureOptions .setting small {display:block;color:var(--quiet);font-size:12px;margin-top:4px}
+#captureRules input,#captureName {width:100%;padding:7px 9px;font-weight:500}
+#captureRules #captureMin {width:108px}
+#captureRules label[for=captureTypes],#captureNameLine {display:block;margin:11px 0 4px}
+#captureRules p {font-size:12px}
+#captureSiteForm,#captureOverrides>div {display:grid;grid-template-columns:minmax(0,1fr) auto auto;
+  gap:6px;margin-top:10px;align-items:center}
+#captureSiteForm select,#captureSiteForm button {max-width:none;padding:0 7px;font-size:12px}
+#captureOverrides>div {font-size:12px;border-top:1px solid var(--edge);padding:8px 0 0;gap:10px}
+#captureOverrides b {overflow-wrap:anywhere}
+#captureOverrides span {color:var(--quiet)}
+#captureWarning {margin-bottom:12px;border-radius:9px;padding:10px 8px 10px 12px;
+  font-size:12px;background:var(--alert);color:var(--amber)}
+#capturePrompt {margin:6px 18px 16px}
+#captureHost {color:var(--accent);font-weight:620;text-align:match-parent}
+#captureName {margin-top:4px}
+#captureStatus {min-height:40px}
+#capturePrompt .buttons {justify-content:flex-end;margin-top:12px}
+html:has(#mediaDialog[open]) {height:573px;overflow:hidden}
+#mediaChoices {display:grid;gap:8px;max-height:340px;overflow:auto;scrollbar-width:thin}
+#mediaChoices:not(:empty) {margin-top:14px}
+#mediaChoices button {display:grid;gap:3px;grid-template-columns:minmax(0,1fr);text-align:start;
+  padding:10px 12px;background:var(--bg)}
+#mediaChoices button:enabled:hover {background:var(--wash);border-color:var(--accent)}
+#mediaChoices b {overflow-wrap:anywhere}
+#mediaChoices small {font-size:12px;color:var(--quiet);font-weight:500;overflow-wrap:anywhere}

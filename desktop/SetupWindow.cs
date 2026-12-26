@@ -10,20 +10,23 @@ internal sealed class SetupWindow:Form
     readonly CancellationTokenSource closing=new();
     readonly List<Control> welcome=[],guide=[];
     readonly ActionButton confirm,cancel,copy,launch,done;
+    readonly ActionButton? existingManager;
     readonly TextBox path;
     readonly string root;
     readonly ComboBox browser;
     readonly Label status,summary,description,heading,note;
     readonly Label[] steps;
     readonly System.Windows.Forms.Timer copied=new(){Interval=2200};
-    bool installing,opening;
+    bool installing,opening,menuAvailable=true;
     public bool Installed {get;private set;}
     SetupBrowser selected;
     int Px(int value)=>(int)Math.Round(value*DeviceDpi/96f);
 
-    internal SetupWindow():this(Bridge.Root,SetupPackage.Install,(target,ct)=>BrowserSetup.Open(target,Bridge.Root,ct)){}
-    internal SetupWindow(string root,Action<SetupBrowser> install,Func<SetupBrowser,CancellationToken,Task<bool>> open){
-        this.root=root;this.install=install;this.open=open;
+    internal SetupWindow(SetupBrowser? reload=null)
+        :this(Bridge.Root,null,(target,ct)=>BrowserSetup.Open(target,Bridge.Root,ct),reload){}
+    internal SetupWindow(string root,Action<SetupBrowser>? install,Func<SetupBrowser,CancellationToken,Task<bool>> open,
+            SetupBrowser? reload=null){
+        this.root=root;this.install=install??(target=>menuAvailable=SetupPackage.Install(target));this.open=open;
         Text="Korvi Setup";
         AutoScaleMode=AutoScaleMode.None;FormBorderStyle=FormBorderStyle.FixedDialog;
         StartPosition=FormStartPosition.CenterScreen;MaximizeBox=false;
@@ -33,10 +36,13 @@ internal sealed class SetupWindow:Form
 
         T(null,"Korvi",77,22,100,32,21,Paper,true);
         T(null,"v"+Application.ProductVersion,140,25,75,28,13,Soft);
-        T(welcome,"Install Korvi",28,71,490,44,28,Paper,true);
-        T(welcome,"One setup for your Windows account. No administrator access needed.",29,115,505,22,14,Soft);
+        bool installed=File.Exists(Path.Combine(root,"bin","Korvi.Manager.exe"));
+        T(welcome,installed?"Set up your browser":"Install Korvi",28,71,490,44,28,Paper,true);
+        T(welcome,reload!=null?"Restore missing browser files here. Keep your Korvi folder in AppData.":
+            installed?"Add a browser or update Korvi. Your downloads and settings stay in place.":
+            "One setup for your Windows account. No administrator access needed.",29,115,505,22,14,Soft);
         T(welcome,"Korvi Manager",82,158,421,26,16,Paper,true);
-        T(welcome,"Manage downloads, speed limits and schedules on this PC.",82,184,424,22,14,Soft);
+        T(welcome,"Open Korvi Manager from Start to manage downloads.",82,184,424,22,14,Soft);
         summary=T(welcome,"",82,229,427,26,16,Paper,true);
         description=T(welcome,"",82,255,437,23,14,Soft);
         T(welcome,"Browser",29,306,160,34,16,Paper,true);
@@ -61,7 +67,11 @@ internal sealed class SetupWindow:Form
         T(welcome,root,29,388,498,24,14,Paper);
         cancel=B(welcome,"Cancel","",Close,27,454,104);
         confirm=B(welcome,"","down",InstallNow,282,454,247,true);
-        confirm.TabIndex=1;cancel.TabIndex=2;
+        if(installed){
+            existingManager=B(welcome,"Open Manager","",OpenManager,141,454,131);
+            existingManager.TabIndex=2;
+        }
+        confirm.TabIndex=1;cancel.TabIndex=3;
         AcceptButton=confirm;CancelButton=cancel;
 
         T(guide,"Manager installed",336,24,192,28,14,Mint,true,ContentAlignment.MiddleRight);
@@ -77,12 +87,21 @@ internal sealed class SetupWindow:Form
         copied.Tick+=(_,_)=>{copied.Stop();copy.Text="Copy path";};
         note=T(guide,"",29,319,505,25,14,Soft);
         status=T(guide,"",29,353,502,43,14,Lilac);
-        launch=B(guide,"","",OpenBrowser,27,413,147);
-        B(guide,"Open folder","folder",OpenFolder,184,413,147);
-        done=B(guide,"Done","check",Close,394,413,135,true);
+        launch=B(guide,"","",OpenBrowser,27,413,118);
+        B(guide,"Open folder","",OpenFolder,155,413,110);
+        B(guide,"Open Manager","resume",OpenManager,275,413,139);
+        done=B(guide,"Done","check",Close,424,413,105,true);
         foreach(var c in guide)c.Visible=false;
         browser.SelectedIndexChanged+=(_,_)=>SelectTarget();
-        browser.SelectedItem=Enum.GetValues<SetupBrowser>().FirstOrDefault(b=>BrowserSetup.Find(b)!=null);
+        var browsers=Enum.GetValues<SetupBrowser>();
+        browser.SelectedItem=reload??browsers.FirstOrDefault(b=>File.Exists(Path.Combine(root,b.Guide())),
+            browsers.FirstOrDefault(b=>BrowserSetup.Find(b)!=null));
+        if(reload is {} target && SetupPackage.ReadyToReload(root,target)){
+            // Open an existing installation without running setup, touching the queue or rewriting files.
+            Text=heading.Text="Reload Korvi in "+target;
+            ShowGuide();
+            Shown+=(_,_)=>OpenBrowser();
+        }
     }
 
     void SelectTarget(){
@@ -90,7 +109,7 @@ internal sealed class SetupWindow:Form
         selected=target;
         summary.Text=target.IsGecko()?$"{target} temporary add-on":target+" extension";
         description.Text=target switch {
-            _ when target.IsGecko()=>$"You’ll need to load it again after restarting {target}.",
+            _ when target.IsGecko()=>$"After restart, choose Reload Korvi in {target} from Start.",
             SetupBrowser.Opera=>"Works with Opera and Opera GX. You load the folder.",
             _=>$"Setup saves the files and opens {target}. You load the folder."
         };
@@ -142,20 +161,39 @@ internal sealed class SetupWindow:Form
         if(installing || Installed || browser.SelectedIndex<0)return;
         installing=true;UseWaitCursor=true;
         cancel.Enabled=confirm.Enabled=browser.Enabled=false;confirm.Text="Installing…";
+        if(existingManager!=null)existingManager.Enabled=false;
         try{
             var target=selected;
             await Task.Run(()=>install(target));
-            Installed=true;
-            foreach(var c in welcome)c.Visible=false;
-            ClientSize=new(Px(556),Px(478));
-            foreach(var c in guide)c.Visible=true;
-            AcceptButton=copy;CancelButton=done;copy.Focus();
-            Invalidate();
+            ShowGuide();
         }catch(Exception ex){
             MessageBox.Show(this,Program.ErrorText(ex,"Korvi setup could not finish. Please retry."),"Korvi Setup",MessageBoxButtons.OK,MessageBoxIcon.Warning);
             confirm.Text=confirm.AccessibleName="Try again";cancel.Enabled=confirm.Enabled=browser.Enabled=true;
-        }finally{installing=false;UseWaitCursor=false;}
+        }finally{
+            installing=false;UseWaitCursor=false;
+            if(existingManager!=null)existingManager.Enabled=true;
+        }
         if(Installed)OpenBrowser();
+    }
+
+    void ShowGuide(){
+        Installed=true;
+        foreach(var c in welcome)c.Visible=false;
+        ClientSize=new(Px(556),Px(478));
+        if(!menuAvailable)note.Text=selected.IsGecko()
+            ? $"No Start shortcut. Reuse this path after restarting {selected}."
+            : "No Start shortcut. Open bin → Korvi.Manager.exe from the Korvi folder.";
+        foreach(var c in guide)c.Visible=true;
+        AcceptButton=copy;CancelButton=done;ActiveControl=copy;
+        // Keep manifest.json visible even for a long Windows user profile path.
+        path.SelectionStart=path.TextLength;path.ScrollToCaret();
+        Invalidate();
+    }
+
+    void OpenManager(){
+        var exe=Path.Combine(root,"bin","Korvi.Manager.exe");
+        if(!File.Exists(exe))throw new FileNotFoundException("Run Korvi Setup to restore the missing Manager app.");
+        Process.Start(new ProcessStartInfo(exe){UseShellExecute=false})?.Dispose();
     }
 
     async void OpenBrowser(){

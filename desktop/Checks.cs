@@ -59,6 +59,12 @@ static partial class Checks
             Directory.CreateDirectory(root);
             await CheckSetup(root);
             await RecoveryTests(root);
+            await LargeBatchTests(root);
+            await MediaChecks.Run(root,Expect);
+            await StreamingTests(root);
+            await CaptureTests(root);
+            DiagnosticsTests();
+            await BudgetTests();
             var fake=new Peer();
             var http=new HttpTransfers(()=>0,fake);
             string url="https://mirror.test/file.bin";

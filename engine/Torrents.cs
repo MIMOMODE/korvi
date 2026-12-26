@@ -234,20 +234,30 @@ sealed class Torrents(string cache,HttpTransfers http,Func<DownloadMode>? mode=n
             return null;
         return last.Path;
     }
+    // Preserve a useful error even when an HTML response has a .torrent suffix.
+    internal static Torrent ReadMetadata(byte[] data){
+        if(data.Length is <1 or >8*1024*1024 || !Torrent.TryLoad(data,out var meta))
+            throw new InvalidDataException("Invalid torrent metadata");
+        return meta;
+    }
+    static void CheckPath(string path){
+        try{Guard.PathParts(path);}
+        catch(InvalidDataException){throw new InvalidDataException("Unsafe torrent path");}
+    }
     public static string Identity(Torrent meta,string? expected,Transfer? job=null){
         var hash=meta.InfoHashes.V1OrV2.ToHex().ToLowerInvariant();
         if(expected!=null && !new[]{meta.InfoHashes.V1?.ToHex(),meta.InfoHashes.V2?.ToHex()}.Contains(expected,StringComparer.OrdinalIgnoreCase))
             throw new InvalidDataException("Torrent info hash mismatch");
         if(meta.Files.Count is 0 or >50000 || meta.Size<=0 || meta.Size>(1L<<40) || meta.HttpSeeds.Any())
             throw new InvalidDataException("Unsupported torrent or web seed");
-        Guard.FileName(meta.Name);
+        try{Guard.FileName(meta.Name);}catch(InvalidDataException){throw new InvalidDataException("Unsafe torrent path");}
         var excluded=ExcludedMember(meta,job);
         var paths=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach(var f in meta.Files){
-            Guard.PathParts(f.Path);
-            if(!paths.Add(f.Path.Replace('/','\\')) ||
-                f.Path!=excluded && Regex.IsMatch(f.Path,@"\.(lnk|url|hta|scr|cpl|cmd|bat|ps1|js|vbs|reg|pif)$",RegexOptions.IgnoreCase))
-                throw new InvalidDataException("Unsafe or duplicate torrent member");
+            CheckPath(f.Path);
+            if(!paths.Add(f.Path.Replace('/','\\')))throw new InvalidDataException("Duplicate torrent member");
+            if(f.Path!=excluded && Regex.IsMatch(f.Path,@"\.(lnk|url|hta|scr|cpl|cmd|bat|ps1|js|vbs|reg|pif)$",RegexOptions.IgnoreCase))
+                throw new InvalidDataException("Unsafe torrent member");
         }
         return hash;
     }
@@ -285,7 +295,7 @@ sealed class Torrents(string cache,HttpTransfers http,Func<DownloadMode>? mode=n
     }
 
     internal static byte[] CatalogEnvelope(byte[] metadata,Transfer job,string[] trackers){
-        var original=Torrent.Load(metadata);
+        var original=ReadMetadata(metadata);
         Identity(original,job.InfoHash,job);
         CheckAutomaticContent(original,job);
         return PublicEnvelope(metadata,job,trackers);
@@ -301,7 +311,7 @@ sealed class Torrents(string cache,HttpTransfers http,Func<DownloadMode>? mode=n
             clean["announce-list"]=tiers;
         }
         var bytes=clean.Encode();
-        Identity(Torrent.Load(bytes),job.Hash??job.InfoHash,job);
+        Identity(ReadMetadata(bytes),job.Hash??job.InfoHash,job);
         return bytes;
     }
 
@@ -340,7 +350,7 @@ sealed class Torrents(string cache,HttpTransfers http,Func<DownloadMode>? mode=n
         if(stream.Length is <1 or >8*1024*1024) throw new InvalidDataException("Expected a torrent under 8 MiB");
         byte[] data=new byte[stream.Length];
         stream.ReadExactly(data);
-        var torrent=Torrent.Load(data);
+        var torrent=ReadMetadata(data);
         var hash=Identity(torrent,null);
         var name=Path.GetFileName(source);
         Guard.Payload(name);
@@ -367,7 +377,7 @@ sealed class Torrents(string cache,HttpTransfers http,Func<DownloadMode>? mode=n
            file.Attributes.HasFlag(FileAttributes.ReparsePoint))
             throw new InvalidDataException("Missing or invalid cached metadata");
         var bytes=File.ReadAllBytes(path);
-        var torrent=Torrent.Load(bytes);
+        var torrent=ReadMetadata(bytes);
         var hash=Identity(torrent,pending.Hash,incoming);
         if(incoming.InfoHash!=null)Identity(torrent,incoming.InfoHash,incoming);
         if(torrent.IsPrivate || torrent.Size!=pending.Size ||
@@ -384,7 +394,7 @@ sealed class Torrents(string cache,HttpTransfers http,Func<DownloadMode>? mode=n
         if(job.State!="Review" || job.MetadataReview || job.Hash==null) throw new InvalidDataException("Metadata unavailable");
         var path=PathFor(job);
         if(new FileInfo(path).Length>8*1024*1024)throw new InvalidDataException("Torrent metadata too large");
-        var torrent=Torrent.Load(File.ReadAllBytes(path));
+        var torrent=ReadMetadata(File.ReadAllBytes(path));
         Identity(torrent,job.Hash,job);
         var excluded=ExcludedMember(torrent,job);
         return torrent.Files.Where(f=>f.Path!=excluded).Select(f=>f.Path+"   ("+Format.Bytes(f.Length)+")").ToArray();
@@ -435,7 +445,7 @@ sealed class Torrents(string cache,HttpTransfers http,Func<DownloadMode>? mode=n
         if(bytes.Length>8*1024*1024) throw new InvalidDataException("Metadata too large");
         if(job.Sha256!=null && !Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes)).Equals(job.Sha256,StringComparison.OrdinalIgnoreCase))
             throw new InvalidDataException("Torrent metadata SHA-256 mismatch");
-        Torrent torrent=Torrent.Load(bytes);
+        Torrent torrent=ReadMetadata(bytes);
         var hash=Identity(torrent,job.ReviewedHash??job.InfoHash,job);
         var excluded=ExcludedMember(torrent,job);
         CheckAutomaticContent(torrent,job);
@@ -444,7 +454,7 @@ sealed class Torrents(string cache,HttpTransfers http,Func<DownloadMode>? mode=n
                 throw new InvalidDataException("Invalid shared client");
             // Drop third-party tracker lists before caching or contacting peers.
             bytes=PublicEnvelope(bytes,job,await CatalogTrackers(ct));
-            torrent=Torrent.Load(bytes);
+            torrent=ReadMetadata(bytes);
         }
         bool fileKeeper=Uri.TryCreate(url,UriKind.Absolute,out var page) && HttpTransfers.FileKeeperPage(page);
         if(fileKeeper && (torrent.IsPrivate || HttpTransfers.DisplayName(torrent.Name+".torrent")!=
@@ -471,7 +481,7 @@ sealed class Torrents(string cache,HttpTransfers http,Func<DownloadMode>? mode=n
         // A catalog submission can reuse metadata from a pending FileKeeper
         // row. Validate the original bytes first, then replace old trackers.
         if(fileKeeper || (cached && (job.CatalogBytes!=null || IsFitGirl(job))))
-            torrent=Torrent.Load(PublicEnvelope(bytes,job,await CatalogTrackers(ct)));
+            torrent=ReadMetadata(PublicEnvelope(bytes,job,await CatalogTrackers(ct)));
         await CheckTrackers(torrent.AnnounceUrls.SelectMany(t=>t),ct);
         var folder=Path.Combine(root,job.TorrentDirectory);
         Guard.SafeDirectory(folder);
@@ -528,6 +538,7 @@ sealed class Torrents(string cache,HttpTransfers http,Func<DownloadMode>? mode=n
 #if DEBUG
             if(LocalSeed!=null)await manager.AddPeerAsync(LocalSeed);
 #endif
+            long? quietSince=null;
             while(!manager.Complete){
                 ct.ThrowIfCancellationRequested();
                 if(manager.State==TorrentState.Error) throw new IOException("Torrent error");
@@ -539,6 +550,16 @@ sealed class Torrents(string cache,HttpTransfers http,Func<DownloadMode>? mode=n
                 job.State=downloading?"Downloading":"Checking";
                 job.Speed=downloading?manager.Monitor.DownloadRate:0;
                 job.Streams=manager.OpenConnections;
+                if(downloading && job.Speed==0 && job.Streams==0 && !job.UsingMirror){
+                    quietSince??=Environment.TickCount64;
+                    if(Environment.TickCount64-quietSince>=30000){
+                        job.IssueCode="NoPeers";
+                        job.Detail="Waiting for peers. Leave Manager open or try a torrent with active seeders.";
+                    }
+                }else{
+                    quietSince=null;
+                    if(job.IssueCode=="NoPeers"){job.IssueCode=null;job.Detail="";}
+                }
                 await Task.Delay(600,ct);
             }
             job.Bytes=job.Size;

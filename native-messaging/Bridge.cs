@@ -85,7 +85,7 @@ static class Bridge
         }
     }
 
-    static async Task<byte[]> Read(Stream s,CancellationToken ct){
+    internal static async Task<byte[]> Read(Stream s,CancellationToken ct){
         var header=new byte[4];
         await s.ReadExactlyAsync(header,ct);
         int n=BinaryPrimitives.ReadInt32LittleEndian(header);
@@ -94,7 +94,7 @@ static class Bridge
         await s.ReadExactlyAsync(data,ct);
         return data;
     }
-    static async Task Write(Stream s,byte[] data,CancellationToken ct){
+    internal static async Task Write(Stream s,byte[] data,CancellationToken ct){
         await s.WriteAsync(BitConverter.GetBytes(data.Length),ct);
         await s.WriteAsync(data,ct);await s.FlushAsync(ct);
     }
@@ -154,7 +154,7 @@ static class Bridge
                 byte[] message=await Read(stdin,default);
                 using var request=JsonDocument.Parse(message);
                 // Passive progress checks respect an explicit Exit from the tray.
-                bool launch=request.RootElement.GetProperty("type").GetString()!="poll";
+                bool launch=request.RootElement.GetProperty("type").GetString() is not ("poll" or "captureAbort" or "captureStatus" or "captureCommit");
                 var reply=request.RootElement.GetProperty("type").GetString()=="resolveOnline"?
                     await ResolveOnline(request.RootElement):await Call(message,launch);
                 await Write(stdout,reply,default);
@@ -179,13 +179,16 @@ static class Bridge
                     var result=Dispatch(app,request.RootElement,show);
                     reply=JsonSerializer.SerializeToUtf8Bytes(new {ok=true,result},Store.Json);
                     if(reply.Length>970000) throw new InvalidDataException();
-                }catch(Exception){
-                    reply="{\"ok\":false,\"error\":\"Rejected\"}"u8.ToArray();
-                }
+                }catch(Exception ex){reply=Rejected(ex);}
                 await Write(pipe,reply,timeout.Token);
             } catch(Exception ex) when(ex is IOException or OperationCanceledException){}
         }
     }
+
+    internal static byte[] Rejected(Exception error)=>JsonSerializer.SerializeToUtf8Bytes(new {
+        ok=false,error="Rejected",reason=ErrorAdvice.Code(error),
+        index=error.Data[ErrorAdvice.FileIndex] as int?
+    },Store.Json);
 
 #if DEBUG
     internal static object TestDispatch(Manager app,JsonElement command)=>
@@ -195,6 +198,12 @@ static class Bridge
         string Get(string key)=>cmd.GetProperty(key).GetString()!;
         switch(Get("type")){
             case "show":show();return true;
+            case "capture":{
+                var capture=cmd.Deserialize<CaptureRequest>(Store.Json)??throw new InvalidDataException("Invalid batch");
+                return m.Capture(capture);
+            }
+            case "captureStatus" or "captureCommit" or "captureAbort":
+                return m.CaptureStatus(Get("batch"),Get("type"));
             case "addBrowserTorrent":
                 m.AddBrowserTorrent(cmd.Deserialize<BrowserTorrent>(Store.Json)!);
                 return true;
@@ -205,14 +214,28 @@ static class Bridge
                 return true;
             case "status" or "poll":{
                 var all=m.List();
-                var progress=all.GroupBy(t=>t.Batch).Reverse().Take(80).Select(g=>new {
-                    batch=g.Key, title=g.First().Title, total=g.Sum(t=>t.Size),loaded=g.Sum(t=>t.Bytes),
+                var settings=m.Settings;
+                bool scheduled=!settings.CanRun(DateTime.Now.Hour);
+                var progress=all.GroupBy(t=>t.Batch).Reverse().Take(80).Select(g=>{
+                    var problem=g.FirstOrDefault(t=>t.State=="Failed" || t.ExtractionFailed) ??
+                        g.FirstOrDefault(t=>t.IssueCode=="NoPeers" && t.Busy);
+                    var current=g.FirstOrDefault(t=>t.Busy)?.State ??
+                        g.FirstOrDefault(t=>t.State is "Waiting" or "Refresh" or "Queued")?.State ??
+                        g.FirstOrDefault(t=>t.State is "Failed" or "Review")?.State ??
+                        (g.Any(t=>t.ExtractionFailed)?"Failed":g.Any(t=>t.State=="Paused")?"Paused":
+                         g.Any(t=>t.State=="Cancelled")?"Cancelled":"Complete");
+                    bool blocked=scheduled && current is "Queued" or "Waiting" or "Refresh";
+                    return new {
+                    batch=g.Key, title=g.First().Title, total=g.All(t=>t.Size>0)?g.Sum(t=>t.Size):0,loaded=g.Sum(t=>t.Bytes),
                     speed=g.Sum(t=>t.Speed),count=g.Count(),finished=g.Count(t=>t.State=="Complete"),
                     peers=g.Where(t=>t.Torrent).Sum(t=>t.Streams),mirror=g.Any(t=>t.UsingMirror),
-                    issue=g.FirstOrDefault(t=>t.State=="Failed" || t.ExtractionFailed)?.Detail,
-                    state=g.FirstOrDefault(t=>t.Busy)?.State ??
-                          g.FirstOrDefault(t=>t.State is not ("Complete" or "Cancelled"))?.State ??
-                          (g.Any(t=>t.State=="Cancelled")?"Cancelled":g.Any(t=>t.ExtractionFailed)?"Failed":"Complete")
+                    failed=g.Count(t=>t.State=="Failed" || t.ExtractionFailed),
+                    issueIndex=problem==null?(int?)null:g.TakeWhile(t=>t!=problem).Count()+1,
+                    issueName=problem?.Name,
+                    issue=problem?.Detail ?? (blocked?$"Scheduled from {settings.StartHour:00}:00":null),
+                    issueCode=problem?.IssueCode ?? (problem==null && blocked?"Schedule":null),
+                    state=current
+                    };
                 }).ToArray();
                 var renew=all.Where(t=>t.State=="Refresh" && t.RetryAt<=DateTime.UtcNow).Take(6)
                     .Select(t=>new{t.Id,t.Name,t.Page,t.DataNodes,t.FileKeeper,t.Renewals}).ToArray();

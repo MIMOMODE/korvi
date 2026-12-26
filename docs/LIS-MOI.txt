@@ -1,4 +1,4 @@
-Korvi 1.2  |  Windows x64
+Korvi 1.3  |  Windows x64
 
 AVANT DE COMMENCER
 
@@ -8,26 +8,70 @@ défaut. Les pairs peuvent voir ton IP et recevoir des données. Désactive
 le démarrage automatique des torrents dans les réglages de l’extension
 avant d’ajouter une fiche si tu veux la vérifier. Une empreinte correcte
 ne garantit pas la sécurité du fichier. Laisse les fichiers bloqués en
-quarantaine. Consulte le guide illustré pour vérifier le téléchargement.
-https://github.com/MIMOMODE/korvi/releases/tag/v1.2
+quarantaine.
 
-NOUVEAUTÉS
+Version 1.3 et vérification du téléchargement
+https://github.com/MIMOMODE/korvi/releases/tag/v1.3
+https://github.com/MIMOMODE/korvi/blob/v1.3/docs/RELEASE-1.3.md
+Guide illustré en français
+https://github.com/MIMOMODE/korvi/blob/v1.3/docs/GESTIONNAIRE-FR.md
+
+AJOUTER DES LIENS ET DES MÉDIAS
+
+Pour les jeux, garde tes réglages habituels. Pour ajouter d’autres fichiers
+dans Manager, ouvre Import links (Ctrl+I). Colle un lien HTTPS par ligne
+ou ouvre un fichier TXT en UTF-8. Check headers recherche les noms et
+tailles manquants. Corrige les lignes signalées avant de lancer le lot.
+Set folders permet de choisir les dossiers par catégorie.
+
+Les options de Réglages > Navigateur sont désactivées par défaut.
+Active séparément le clic droit, la recherche de médias dans l’onglet
+et la prise en charge des téléchargements sur les domaines autorisés.
+En cas d’envoi incertain, vérifie les deux files avant de réessayer.
+
+Pour enregistrer une vidéo HLS ou DASH à la demande non protégée, ou
+extraire une piste audio locale, ouvre Media (Ctrl+M) > Audio tools >
+Choose tools.
+Choisis un dossier fiable avec ffmpeg.exe et ffprobe.exe et vérifie les
+empreintes avant de confirmer. Original évite de réencoder la piste.
+Ces outils facultatifs ne sont pas inclus dans le programme d’installation.
+Dans Media > Video link, colle le lien .m3u8 ou .mpd, choisis Inspect,
+sélectionne la qualité et les pistes, puis clique sur Queue video.
+Pour un fichier local, choisis Audio tools > Open media, sélectionne
+une piste et un format puis clique sur Export audio.
+
+Dans Démarrer > Korvi, ouvre Korvi Manager pour suivre les fichiers.
+Korvi Setup sert à installer l’extension dans un autre navigateur ou à
+réparer ses fichiers.
+
+Dans l’extension, Réglages > Téléchargements regroupe le gestionnaire,
+les langues du jeu et l’automatisation. Interface et alertes permet de
+choisir le thème, la langue et les notifications. Pour couper les alertes
+de Manager, ouvre Settings > App behavior > Desktop notifications.
+
+Sur un gros lot, choisis Voir les échecs. Compare les fichiers manquants
+aux liens encore en attente, puis réessaie. Un lot ajouté peut attendre
+l’horaire défini dans Settings > Schedule. Dans Manager, ouvre Attention
+et double-clique sur un fichier. Ouvre Diagnostics et vérifie l’aperçu
+avant de cliquer sur Copy report. Le rapport exclut les liens, noms et
+chemins. Aucune information n’est envoyée automatiquement. Pour un torrent
+déjà enregistré, choisis Open torrent et vérifie le contenu dans Review.
 
 Choisis Balanced, Full speed ou Gaming dans l’application Windows.
 Gaming limite les nouveaux transferts à un seul flux et à 1 Mio/s par
 défaut. Ajuste la limite dans Settings. Le bouton de fermeture propose
 de réduire l’application dans la zone de notification ou de quitter.
 Pour annuler le choix mémorisé, ouvre Settings puis When closing the
-window. Les nouveaux dossiers portent le nom du jeu. Quitte l’ancienne
-version depuis la zone de notification avant de mettre à jour et recharge
-l’extension dans le navigateur.
+window. Les nouveaux dossiers portent le nom du jeu.
 
-INSTALLATION
+INSTALLER OU METTRE À JOUR
 
-1. Télécharge Korvi-Manager-v1.2-setup.exe. Quitte Korvi Manager depuis
-   la zone de notification s’il est ouvert. La page de la version indique
-   l’empreinte SHA-256 et la signature du projet. L’EXE ne porte pas de
-   signature Authenticode.
+1. Télécharge le seul programme d’installation de Manager et de l’extension.
+   https://github.com/MIMOMODE/korvi/releases/download/v1.3/Korvi-Manager-v1.3-setup.exe
+   Vérifie le fichier avec les instructions de la version 1.3. Pour une
+   mise à jour, mets tes transferts en pause et quitte Manager depuis la
+   zone de notification. Garde AppData et les fichiers en cours en place.
+   Lance Korvi-Manager-v1.3-setup.exe.
 2. Dans « Browser », choisis Chrome, Opera, Firefox, Brave ou Zen. Pour
    Opera GX, choisis Opera. Clique sur « Install and open » puis « Copy path ».
 3. Chrome, Opera et Brave ouvrent la page des extensions automatiquement.
@@ -38,6 +82,11 @@ INSTALLATION
    Dans Firefox ou Zen, ouvre about:debugging#/runtime/this-firefox. Clique sur
    « Charger un module complémentaire temporaire » et colle le chemin de
    manifest.json. Recommence après chaque redémarrage du navigateur.
+   Dans Démarrer > Korvi, « Reload Korvi in Zen » ou « Reload Korvi in
+   Firefox » ouvre cette page. Tu peux aussi ouvrir la page toi-même
+   et coller le chemin suivant dans la fenêtre de sélection du fichier.
+   %LOCALAPPDATA%\Korvi\firefox\manifest.json
+   Conserve le dossier AppData. Aucune réinstallation n’est nécessaire.
 4. Si Korvi est déjà chargé depuis ce dossier, clique sur l’icône de
    rechargement de sa fiche. Actualise les onglets ouverts. Dans Korvi,
    choisis Réglages > Ouvrir Korvi Manager pour tester la connexion.
@@ -135,11 +184,10 @@ en Kio/s, les horaires locaux, les notifications et la décompression.
 Deux heures identiques autorisent le téléchargement toute la journée.
 Active Start at Windows sign-in pour reprendre à l’ouverture de session.
 Cancel conserve les fragments pour Retry. Remove from list retire les
-lignes en laissant les fichiers sur le disque. Pour supprimer un ou
-plusieurs téléchargements, sélectionne les lignes, appuie sur Suppr
-et confirme avec Delete files. Le gestionnaire arrête les transferts
-et supprime définitivement les fichiers téléchargés et les fragments.
-Les copies déjà décompressées sont conservées.
+lignes en laissant les fichiers sur le disque. Delete files supprime
+définitivement les téléchargements et les fragments. Les copies déjà
+décompressées sont conservées. Pour supprimer les fichiers, sélectionne
+les lignes, appuie sur Suppr et confirme avec Delete files.
 La file chiffrée pour ton compte et les métadonnées locales sont dans
 %LOCALAPPDATA%\Korvi\data.
 

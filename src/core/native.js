@@ -1,19 +1,56 @@
 import {articleURL,externalLink} from "./sources.js";
-import {problem} from "./i18n.js";
-import {outputLink} from "./jdownloader.js";
+import {msg,problem} from "./i18n.js";
+import {outputLink,missingLinks,fileLabel} from "./jdownloader.js";
 import {mirrorURL} from "./links.js";
 import {resolvePart} from "./host.js";
 import {recoverFileKeeper} from "./filekeeper.js";
 import {recoverDataNodes} from "./datanodes.js";
 
 const host="com.mimomode.korvi";
+const reasons=new Set(["FileName","FileType","MissingSource","Duplicate","InvalidLink","InvalidTorrent",
+  "UnsafeTorrent","TorrentMismatch","MissingTorrent","Host","NoPeers","Disk","QueueFull","InvalidBatch",
+  "Schedule","Integrity","Network"]);
+export const managerIssueKey=code=>reasons.has(code)?"manager"+code:null;
+
+function fileProblem(key,files,index){
+  const reason=msg(key);
+  const file=Number.isInteger(index) && files?.[index-1];
+  return file ? problem("managerFileProblem",index,files.length,fileLabel(file),reason) :
+    problem("managerProblem",reason);
+}
+
+// Only a definite, explicit refusal makes it safe to clear the submission flag.
+// Never show arbitrary native error fields or include signed URLs in diagnostics.
+function rejection(reply,payload){
+  const key=managerIssueKey(reply.reason);
+  const files=payload.files || (payload.type==="addBrowserTorrent"?[payload]:null);
+  const error=key ? fileProblem(key,files,reply.index) : problem("managerRejected");
+  error.rejected=true;
+  return error;
+}
+
 export function makeBatch(job,list,mode){
   if(!["direct","readyOnly"].includes(mode)) throw problem("nativeDirect");
-  const files=list.map(item=>{
+  if(!list.length) throw problem("choose");
+  if(list.length>3000) throw problem("managerInvalidBatch");
+  const names=new Set(),links=new Map();
+  const files=list.map((item,index)=>{
     const link=outputLink(item,"direct");
-    if(!link) throw problem("jdMissing");
+    if(!link) throw missingLinks(list);
+    if(typeof item.name!=="string" || !item.name.trim())throw fileProblem("managerFileName",list,index+1);
+    const key=item.name.toLowerCase();
+    if(names.has(key)){
+      const error=fileProblem("managerDuplicate",list,index+1);
+      error.code="invalidLink"; // Keep the existing validation code for callers.
+      throw error;
+    }
+    names.add(key);
+    if(links.has(link))throw problem("duplicateLink",fileLabel(links.get(link)),fileLabel(item));
+    links.set(link,item);
     if(item.alternates?.some(raw=>!item.external || item.torrent || !externalLink(raw))) throw problem("invalidLink");
-    const page=new URL(item.page);
+    let page;
+    try{page=new URL(item.page);}
+    catch{throw fileProblem("managerInvalidLink",list,index+1);}
     const renew=page.origin==="https://fuckingfast.co" && /^\/(?:f\/)?[\w-]{4,80}\/?$/.test(page.pathname);
     // Start is itself an explicit transfer request. Disabling automatic
     // submission does not turn a clean article into a manual import.
@@ -33,8 +70,11 @@ export function makeBatch(job,list,mode){
       torrent:!!item.torrent,infoHash:item.infoHash,catalogBytes:automaticArticle?item.catalogBytes:undefined,
       selection:automaticArticle?item.selection:undefined,notify:job.settings.notifyStart};
   });
-  if(!files.length || new Set(files.map(i=>i.name.toLowerCase())).size!==files.length) throw problem("invalidLink");
-  return {type:"add",batch:crypto.randomUUID(),title:job.title,files};
+  const payload={type:"add",batch:crypto.randomUUID(),title:job.title,files};
+  // Reject before the bridge's frame limit can turn an oversize message
+  // into an ambiguous timeout. Never silently split an atomic batch.
+  if(new TextEncoder().encode(JSON.stringify(payload)).byteLength>8*1024*1024)throw problem("managerInvalidBatch");
+  return payload;
 }
 
 export async function renewLink(data){
@@ -146,19 +186,20 @@ export function createNative(onSync=()=>{}){
     });
     return current;
   }
-  function send(payload){
+  function send(payload,deadline=Infinity){
     const run=()=>new Promise((resolve,reject)=>{
+      if(Date.now()>=deadline){reject(problem("managerOffline"));return;}
       let current;
       try{current=port ||= connect();}
       catch{reject(problem("managerOffline"));return;}
-      const timeout=setTimeout(()=>{end();current.disconnect();},25000);
+      const timeout=setTimeout(()=>{end();current.disconnect();},Math.min(25000,Math.max(1,deadline-Date.now())));
       function end(reply){
         clearTimeout(timeout);
         current.onMessage.removeListener(end);
         interrupted=undefined;
         if(!reply) port=undefined;
         if(reply?.ok) resolve(reply.result);
-        else reject(problem(reply?.error==="Rejected"?"managerRejected":"managerOffline"));
+        else reject(reply?.error==="Rejected"?rejection(reply,payload):problem("managerOffline"));
       }
       // tail serializes sends, so at most one reply is outstanding.
       interrupted=end;
@@ -231,6 +272,7 @@ export function createNative(onSync=()=>{}){
       (batch.files?.some(f=>f.selection) && !status.selectiveRepack) ||
       (batch.files?.some(f=>f.selection?.audioOnly) && !status.audioPacks) ||
       (batch.files?.some(f=>f.torrent && new URL(f.sources[0]).hostname==="filekeeper.net") && !status.fileKeeperTorrent))throw problem("updateManager");
+    const previous=job.nativeBatch,submitted=!!job.submitted;
     job.nativeBatch=batch.batch;
     await onPosting();
     cleared=false;
@@ -238,7 +280,13 @@ export function createNative(onSync=()=>{}){
     try{
       await send(batch);
     }catch(error){
-      if(error.code==="managerRejected"){job.submitted=false;delete job.nativeBatch;void poll();throw error;}
+      if(error.rejected){
+        job.submitted=submitted;
+        if(previous)job.nativeBatch=previous;
+        else delete job.nativeBatch;
+        void poll();
+        throw error;
+      }
       // An interrupted reply can still mean the manager saved the transfer.
       // Reconnect for a read-only check. Never replay an add automatically.
     }
@@ -257,5 +305,22 @@ export function createNative(onSync=()=>{}){
     await chrome.storage.local.set({nativePending:true});
     void poll();
   }
-  return {poll,submit,post,action,watch,resolveOnline};
+  // Share the existing serialized port with game transfers. If a request
+  // spends its whole lifetime queued it must never take effect afterwards.
+  async function capture(payload,timeout=12000){
+    if(!["capture","captureStatus","captureAbort","captureCommit"].includes(payload.type))throw problem("badUrl");
+    let clock;
+    try{
+      const result=await Promise.race([send(payload,Date.now()+timeout),
+        new Promise((_,reject)=>{clock=setTimeout(()=>reject(problem("managerOffline")),timeout);})]);
+      if(!result || result.batch!==payload.batch)throw problem("handoffUnknown");
+      if(["committed","review"].includes(result.state)){
+        cleared=false;
+        await chrome.storage.local.set({nativePending:true}).catch(()=>{});
+        void poll();
+      }
+      return result;
+    }finally{clearTimeout(clock);idle();}
+  }
+  return {poll,submit,post,action,watch,resolveOnline,capture};
 }

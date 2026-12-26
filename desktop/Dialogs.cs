@@ -27,7 +27,8 @@ sealed partial class Window
         try{
             switch(command){
                 case "folder":OpenFolder(manager.Folder(item));return;
-                case "details":Details(item);return;
+                case "audio":OpenAudio(Path.Combine(manager.Folder(item),item.Name));return;
+                case "details":Details(list.DetailsTarget(item));return;
                 case "review":Review(item);return;
                 case "menu":ShowActions(item);return;
             }
@@ -42,7 +43,7 @@ sealed partial class Window
                 await manager.RemoveAsync(selected,delete);
             }else manager.ControlMany(selected,command);
             Pump();
-        }catch(Exception ex){MessageBox.Show(this,ex.Message,"Korvi Manager",MessageBoxButtons.OK,MessageBoxIcon.Warning);}
+        }catch(Exception ex){MessageBox.Show(this,ErrorAdvice.Explain(ex),"Korvi Manager",MessageBoxButtons.OK,MessageBoxIcon.Warning);}
     }
     void ShowActions(Transfer item){
         while(menu.Items.Count>0){var last=menu.Items[0];menu.Items.RemoveAt(0);last.Dispose();}
@@ -59,7 +60,9 @@ sealed partial class Window
             entry.Padding=new Padding(10,6,14,6);
         }
         if(manager.Settings.ExtractOnlineFix)Option("Retry extraction","extract");
-        Option("Review torrent","review");Option("Open game folder","folder");Option("Details","details");
+        Option("Review torrent","review");Option("Open folder","folder");Option("Details","details");
+        if(item.State=="Complete" && !item.Torrent && FileCategories.For(item.Name) is "Audio" or "Video")
+            Option("Extract audio…","audio");
         menu.Items.Add(new ToolStripSeparator());
         Option("Pause","pause",true);Option("Resume","resume",true);Option("Retry","retry",true);
         Option("Cancel download","cancel",true);
@@ -98,22 +101,11 @@ sealed partial class Window
         var label=new Label{Text=text,ForeColor=strong?Paper:Soft,Font=Face(Px(size),strong),TextAlign=ContentAlignment.MiddleLeft,UseMnemonic=false};
         Place(label,x,y,w,h);f.Controls.Add(label);
     }
-    void Field(Form f,string label,int y,Control field,int start=252){
-        LabelAt(f,label,25,y,start-35,30);
-        field.BackColor=Raised;field.ForeColor=Paper;field.AccessibleName=label;
-        Place(field,start,y+3,520-start-26,30);f.Controls.Add(field);
-    }
     ActionButton Choice(Form f,string label,string glyph,int x,int width,DialogResult result,bool primary=false){
         var b=new ActionButton(label,glyph,()=>{},primary){DialogResult=result};
         Place(b,x,f.ClientSize.Height/unit-62,width,39);
         f.Controls.Add(b);
         return b;
-    }
-    bool Confirm(Form f,string label){
-        int w=(int)Math.Round(f.ClientSize.Width/unit);
-        Choice(f,"Cancel","",24,103,DialogResult.Cancel);
-        f.AcceptButton=Choice(f,label,"",w-199,175,DialogResult.OK,true);
-        return f.ShowDialog(this)==DialogResult.OK;
     }
     bool ConfirmRemoval(Transfer[] selected,bool delete){
         string subject=selected.Length==1?"download":selected.Length+" downloads";
@@ -159,102 +151,131 @@ sealed partial class Window
         }
         return action;
     }
-    void Settings(){
-        var s=manager.Settings;
-        using var f=Sheet("Settings",657);
-        LabelAt(f,"Download location",25,53,179,26,15,true);
-        LabelAt(f,"Applies to new downloads only",208,54,288,24,13);
-        var destination=new TextBox{ReadOnly=true,AccessibleName="Download location",Text=manager.Downloads,
-            BackColor=Raised,ForeColor=Paper,BorderStyle=BorderStyle.FixedSingle};
-        using var locationHint=new ToolTip();
-        void ShowDestination(){
-            locationHint.SetToolTip(destination,destination.Text);
-            destination.SelectionStart=destination.TextLength;
-            destination.ScrollToCaret();
+    sealed class EntryException(string message):Exception(message);
+    enum ManualField { Link, File, Folder, Hash }
+    static bool IsMagnet(string link)=>link.StartsWith("magnet:?",StringComparison.OrdinalIgnoreCase);
+    static string SourceFile(Uri url)=>Uri.UnescapeDataString(Path.GetFileName(url.AbsolutePath));
+    static bool TorrentName(string name)=>name.EndsWith(".torrent",StringComparison.OrdinalIgnoreCase);
+    static bool HasFileName(string name)=>Path.HasExtension(name) && Path.GetExtension(name).ToLowerInvariant()
+        is not (".php" or ".asp" or ".aspx" or ".ashx" or ".jsp" or ".cgi" or ".html" or ".htm");
+
+    // Validate before adding a row. Keep the user's entries when a field needs correcting.
+    static (Input File,string Title) ManualInput(string link,string file,string folder,string sha,out ManualField field){
+        link=link.Trim();file=file.Trim();folder=folder.Trim();sha=sha.Trim();
+        field=ManualField.Link;
+        if(link.Length==0)throw new EntryException("Paste a direct HTTPS link or a magnet link. For a file on this PC, choose Open torrent.");
+        if(link.Length>8192)throw new EntryException("This link exceeds 8,192 characters. Use a shorter link or open a local .torrent file.");
+        bool magnet=IsMagnet(link);
+        string baseName="";
+        if(magnet){
+            if(!MonoTorrent.MagnetLink.TryParse(link,out var parsed))
+                throw new EntryException("The magnet link is incomplete. Copy the full magnet link, including its xt identifier.");
+            if(folder=="" && !string.IsNullOrWhiteSpace(parsed.Name))folder=DownloadFolders.Title(parsed.Name,"");
+        }else{
+            if(link.StartsWith("magnet:",StringComparison.OrdinalIgnoreCase))
+                throw new EntryException("Copy the full magnet link. It should start with magnet:? and include an xt identifier.");
+            baseName=SourceFile(Guard.Web(link));
         }
-        f.Shown+=(_,_)=>ShowDestination();
-        destination.TextChanged+=(_,_)=>ShowDestination();
-        var browse=new ActionButton("Choose","folder",()=>{
-            using var picker=new FolderBrowserDialog{
-                Description="Choose where to save new downloads",UseDescriptionForTitle=true,
-                SelectedPath=destination.Text,ShowNewFolderButton=true
-            };
-            if(picker.ShowDialog(f)==DialogResult.OK)destination.Text=picker.SelectedPath;
-        });
-        var reset=new ActionButton("Default","",()=>destination.Text=manager.DefaultDownloads);
-        Place(destination,25,88,276,26);Place(browse,309,82,103,34);Place(reset,419,82,76,34);
-        f.Controls.AddRange([destination,browse,reset]);
-        LabelAt(f,"Balanced mode",25,125,460,25,15,true);
-        NumericUpDown Number(int y,string label,int value,int min,int max){
-            var n=new NumericUpDown{Minimum=min,Maximum=max,Value=value,ThousandsSeparator=true};
-            Field(f,label,y,n);return n;
+
+        field=ManualField.File;
+        bool torrent=magnet || TorrentName(baseName) || TorrentName(file);
+        if(file.Length==0){
+            if(magnet)file="Magnet.torrent";
+            else if(!HasFileName(baseName))
+                throw new EntryException("Korvi could not find the file name in this link. Enter the original name, such as archive.zip or sample.torrent.");
+            else file=baseName;
         }
-        var jobs=Number(152,"Simultaneous files",s.Simultaneous,1,12);
-        var streams=Number(185,"Connections per file",s.Connections,1,16);
-        var cap=Number(218,"KiB/s limit (0 = unlimited)",s.LimitKiB,0,1000000);
-        LabelAt(f,"Gaming mode",25,255,460,25,15,true);
-        var game=Number(282,"KiB/s limit",s.GamingKiB,16,1000000);
-        LabelAt(f,"One new stream at a time. Alerts muted. Extraction deferred.",25,315,470,22,13);
-        LabelAt(f,"Schedule and behavior",25,345,460,25,15,true);
-        var start=Number(373,"Start hour (local)",s.StartHour,0,23);
-        var end=Number(407,"End hour (same = all day)",s.EndHour,0,23);
-        var closeMode=new ComboBox{DropDownStyle=ComboBoxStyle.DropDownList,FlatStyle=FlatStyle.Flat};
-        closeMode.Items.AddRange(["Ask every time","Minimize to tray","Exit the app"]);
-        closeMode.SelectedIndex=(int)s.OnClose;
-        Field(f,"When closing the window",441,closeMode);
-        CheckBox Option(string title,bool value,int x,int y,int width){
-            var field=new CheckBox{Text=title,Checked=value,ForeColor=Paper};
-            Place(field,x,y,width,24);f.Controls.Add(field);return field;
+        if(torrent && !TorrentName(file)){
+            if(Path.HasExtension(file))throw new EntryException("Use a name ending in .torrent for torrent metadata, or leave File name blank.");
+            file+=".torrent";
         }
-        var extract=Option("Extract other archives",s.Extract,25,481,225);
-        var online=Option("Extract Online-Fix games and apply Fix Repair",s.ExtractOnlineFix,25,541,470);
-        online.AccessibleName="Extract Online-Fix games and apply Fix Repair";
-        LabelAt(f,"Replaces matching files only in the newly extracted Game folder.",45,565,455,21,12);
-        var alert=Option("Desktop notifications",s.Notify,252,481,242);
-        var boot=Option("Start at Windows sign-in",false,25,513,230);
-        boot.Enabled=Bridge.IsInstalled;
-        if(boot.Enabled){
-            try{boot.Checked=Bridge.AutoLaunch;}
-            catch(Exception ex) when(ex is System.Security.SecurityException or UnauthorizedAccessException){boot.Enabled=false;}
-        }
-        if(!boot.Enabled)LabelAt(f,Bridge.IsInstalled?"Restricted by Windows":"Available in the installed app",252,512,246,24,12);
-        f.FormClosing+=(_,e)=>{
-            if(f.DialogResult!=DialogResult.OK)return;
-            try{
-                manager.Configure(s with{
-                    DownloadRoot=destination.Text,Simultaneous=(int)jobs.Value,Connections=(int)streams.Value,
-                    LimitKiB=(int)cap.Value,GamingKiB=(int)game.Value,StartHour=(int)start.Value,EndHour=(int)end.Value,
-                    Extract=extract.Checked,ExtractOnlineFix=online.Checked,Notify=alert.Checked,OnClose=(CloseAction)closeMode.SelectedIndex
-                });
-            }catch(Exception ex){
-                e.Cancel=true;
-                MessageBox.Show(f,ex.Message,"Could not save settings",MessageBoxButtons.OK,MessageBoxIcon.Warning);
-            }
-        };
-        if(!Confirm(f,"Save settings"))return;
-        nextSpace=0;
-        if(boot.Enabled && Bridge.AutoLaunch!=boot.Checked)Bridge.AutoLaunch=boot.Checked;
-        ApplyMode();Pump();
+        Guard.Payload(file);
+        field=ManualField.Folder;
+        if(folder.Length>350)throw new EntryException("Shorten the game folder name to 350 characters or fewer.");
+        field=ManualField.Hash;
+        if(sha.Length>0 && (sha.Length!=64 || !sha.All(char.IsAsciiHexDigit)))
+            throw new EntryException("Enter a 64-character SHA-256 checksum using 0–9 and A–F, or leave this field blank.");
+        return (new Input(file,[link],sha.Length==0?null:sha,Torrent:torrent),folder==""?file:folder);
     }
+
     void Add(){
-        using var f=Sheet("Add download",346);
-        TextBox link=new(),file=new(),sha=new(),game=new();
-        link.PlaceholderText="https://…";file.PlaceholderText="Derive from URL";
-        game.PlaceholderText="Derive from file name";sha.PlaceholderText="Optional";
-        Field(f,"HTTPS or magnet",70,link,168);Field(f,"File name",117,file,168);
-        Field(f,"Game folder",164,game,168);Field(f,"SHA-256",211,sha,168);
-        while(Confirm(f,"Add download")){
+        using var f=Sheet("Add download",421,588);
+        if(f.CancelButton is Control dismiss)dismiss.TabIndex=8;
+        TextBox? invalid=null;
+        TextBox Entry(string name,string placeholder,int y,int index){
+            LabelAt(f,name,24,y,139,30,14,true);
+            var box=new TextBox{AccessibleName=name,PlaceholderText=placeholder,TabIndex=index,
+                BackColor=Raised,ForeColor=Paper,BorderStyle=BorderStyle.None};
+            var area=new Rectangle(Px(166),Px(y-4),Px(399),Px(38));
+            box.GotFocus+=(_,_)=>f.Invalidate(area);
+            box.LostFocus+=(_,_)=>f.Invalidate(area);
+            f.Paint+=(_,e)=>e.Graphics.Box(167,y-3,397,36,8,Raised,invalid==box?Red:box.Focused?Lilac:Edge);
+            Place(box,177,y+6,377,23);f.Controls.Add(box);return box;
+        }
+        var link=Entry("HTTPS or magnet","Paste a direct link or magnet link",71,0);
+        var file=Entry("File name","Use the name in the link",118,1);
+        var game=Entry("Game folder","Use the file name",165,2);
+        var sha=Entry("SHA-256 (optional)","Optional checksum",212,3);
+        TextBox[] fields=[link,file,game,sha];
+        var hint=new Label{UseMnemonic=false,ForeColor=Soft,Font=Face(Px(13)),TextAlign=ContentAlignment.MiddleLeft};
+        Place(hint,24,261,540,65);f.Controls.Add(hint);
+        var problem=new Label{UseMnemonic=false,ForeColor=Red,Font=Face(Px(14)),
+            TextAlign=ContentAlignment.MiddleLeft,AccessibleRole=AccessibleRole.Alert};
+        Place(problem,24,258,540,76);f.Controls.Add(problem);
+        void ShowInputHint(){
+            if(invalid!=null){invalid=null;f.Invalidate();}
+            problem.Text="";hint.Visible=true;problem.Visible=false;
+            var raw=link.Text.Trim();
+            bool magnet=IsMagnet(raw);
+            string candidate="";
+            if(!magnet && raw.Length<=8192 && Uri.TryCreate(raw,UriKind.Absolute,out var uri) && uri.Scheme=="https")
+                candidate=SourceFile(uri);
+            bool torrent=magnet || TorrentName(candidate) || TorrentName(file.Text.Trim());
+            file.PlaceholderText=magnet?"Magnet.torrent":HasFileName(candidate)?candidate:
+                raw.Length==0?"Use the name in the link":"Enter the original name and extension";
+            game.PlaceholderText=magnet?"Use the magnet title when available":"Use the file name";
+            sha.PlaceholderText=torrent?"Optional SHA-256 of the .torrent file":"Optional checksum";
+            hint.Text=Path.GetExtension(candidate).ToLowerInvariant() is ".m3u8" or ".mpd"?
+                "This is a playlist. Choose Add download to inspect available qualities and tracks.":magnet
+                ?"Choose Review torrent in the queue to allow peer contact, then review the files. Peers can see your IP."
+                :torrent?"After Korvi reads the metadata, choose Review torrent in the queue to confirm the files before downloading."
+                :"For a link without a file name, enter the original name and extension. Use Open torrent for a .torrent file already on this PC.";
+        }
+        foreach(var box in fields)box.TextChanged+=(_,_)=>ShowInputHint();
+        ShowInputHint();
+        var local=Choice(f,"Open torrent","torrent",24,155,DialogResult.None);
+        local.TabIndex=6;
+        local.Click+=(_,_)=>{if(TryImportTorrent(f))f.DialogResult=DialogResult.OK;};
+        Choice(f,"Cancel","",268,105,DialogResult.Cancel).TabIndex=5;
+        var addFile=Choice(f,"Add download","add",383,181,DialogResult.None,true);
+        addFile.TabIndex=4;f.AcceptButton=addFile;
+        f.ActiveControl=link;
+        addFile.Click+=(_,_)=>{
+            ManualField field=ManualField.Link;
+            bool ready=false;
             try{
                 var url=link.Text.Trim();
-                bool magnet=url.StartsWith("magnet:?",StringComparison.OrdinalIgnoreCase);
-                var name=file.Text.Trim();
-                if(name=="")name=magnet?"Magnet.torrent":Uri.UnescapeDataString(Path.GetFileName(Guard.Web(url).AbsolutePath));
-                var title=game.Text.Trim();
-                if(title=="" && magnet)title=MonoTorrent.MagnetLink.Parse(url).Name??"";
-                manager.Add(Guid.NewGuid().ToString(),title==""?name:title,[new(name,[url],sha.Text==""?null:sha.Text.Trim(),Torrent:magnet||name.EndsWith(".torrent",StringComparison.OrdinalIgnoreCase))]);
-                SelectNewest();return;
-            }catch(Exception ex){MessageBox.Show(this,ex.Message,"Check the transfer");}
-        }
+                if(Uri.TryCreate(url,UriKind.Absolute,out var media) && media.Scheme=="https" && FileCategories.IsStream(url)){
+                    if(StreamPicker(url,null,f))f.DialogResult=DialogResult.OK;
+                    return;
+                }
+                var input=ManualInput(link.Text,file.Text,game.Text,sha.Text,out field);
+                ready=true;
+                manager.Add(Guid.NewGuid().ToString(),input.Title,[input.File]);
+                f.DialogResult=DialogResult.OK;
+            }catch(Exception ex){
+                problem.Text=ex is EntryException?ex.Message:ErrorAdvice.Explain(ex);
+                hint.Visible=false;problem.Visible=true;
+                if(!ready){
+                    invalid=fields[(int)field];
+                    invalid.Focus();invalid.SelectAll();f.Invalidate();
+                }
+                problem.AccessibilityObject.RaiseAutomationNotification(
+                    System.Windows.Forms.Automation.AutomationNotificationKind.ActionAborted,
+                    System.Windows.Forms.Automation.AutomationNotificationProcessing.MostRecent,problem.Text);
+            }
+        };
+        if(f.ShowDialog(this)==DialogResult.OK)SelectNewest();
     }
     void SelectNewest(){
         search.Clear();filter=0;Pump();
@@ -262,9 +283,22 @@ sealed partial class Window
         list.ClearSelected();list.SelectedIndex=list.Items.Count-1;
     }
     void ImportTorrent(){
-        using var picker=new OpenFileDialog{Filter="BitTorrent metadata (*.torrent)|*.torrent",CheckFileExists=true};
-        if(picker.ShowDialog(this)!=DialogResult.OK)return;
-        manager.ImportTorrent(picker.FileName);SelectNewest();
+        if(TryImportTorrent(this))SelectNewest();
+    }
+    bool TryImportTorrent(Form owner){
+        using var picker=new OpenFileDialog{
+            Title="Open a torrent to review its files",Filter="BitTorrent metadata (*.torrent)|*.torrent",
+            CheckFileExists=true,Multiselect=false
+        };
+        if(picker.ShowDialog(owner)!=DialogResult.OK)return false;
+        try{
+            manager.ImportTorrent(picker.FileName);
+            return true;
+        }catch(Exception ex){
+            MessageBox.Show(owner,ErrorAdvice.Explain(ex)+"\n\nFor a magnet link, use Add download.",
+                "Could not open torrent",MessageBoxButtons.OK,MessageBoxIcon.Warning);
+            return false;
+        }
     }
     void Details(Transfer t){
         using var f=Sheet("Transfer details",414,600);
@@ -274,7 +308,8 @@ sealed partial class Window
                 Format.Bytes(t.Bytes)+" / "+Format.Bytes(t.Size)+"     "+t.Streams+" connections",
                 manager.Folder(t),"",t.TorrentSummary?.Replace("\n",Environment.NewLine)??t.Hash??""])};
         Place(text,26,70,548,250);f.Controls.Add(text);
-        Choice(f,"Open game folder","folder",24,197,DialogResult.Yes);
+        Choice(f,"Open folder","folder",24,197,DialogResult.Yes);
+        Choice(f,"Diagnostics","info",231,156,DialogResult.None).Click+=(_,_)=>ShowDiagnostics(f,t);
         f.AcceptButton=Choice(f,"Done","",458,118,DialogResult.OK,true);
         if(f.ShowDialog(this)==DialogResult.Yes)OpenFolder(manager.Folder(t));
     }
@@ -298,5 +333,16 @@ sealed partial class Window
         var back=Choice(dialog,"Back","",24,115,DialogResult.Cancel);dialog.AcceptButton=back;
         Choice(dialog,"Start download","",384,172,DialogResult.Yes,true);
         if(dialog.ShowDialog(this)==DialogResult.Yes)manager.Control(t.Id,"approve");
+    }
+}
+
+// A batch menu should explain the file that needs attention. An individual
+// child still opens its own details, including when the header is expanded.
+sealed partial class TransferList
+{
+    internal Transfer DetailsTarget(Transfer item){
+        if(SelectedItems.Contains(item))return item;
+        var batch=SelectedItems.OfType<Bundle>().FirstOrDefault(b=>b.First==item);
+        return batch?.Files.FirstOrDefault(f=>f.State=="Failed" || f.ExtractionFailed)??item;
     }
 }

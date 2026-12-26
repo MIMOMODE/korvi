@@ -4,7 +4,7 @@ import {sourceURL,extract,addMirrorPaste,mirrorURL} from "./links.js";
 import {recoverFileKeeper} from "./filekeeper.js";
 import {recoverDataNodes} from "./datanodes.js";
 import {resolveBatch} from "./host.js";
-import {exportText,sendToJD} from "./jdownloader.js";
+import {directReady,exportText,sendToJD} from "./jdownloader.js";
 import {chosen,applyPreferences,automaticReady,autoTorrents} from "./preferences.js";
 import {msg,problem} from "./i18n.js";
 
@@ -58,7 +58,7 @@ async function waitForCollector(job,signal,control,save) {
 
 export async function send(job,mode,control,save) {
   const signal=control.signal;
-  const list=chosen(job).filter(item=>mode!=="readyOnly" || item.direct);
+  const list=chosen(job).filter(item=>mode!=="readyOnly" || directReady(item));
   const text=job.settings.manager?null:exportText(list,mode,{forJDownloader:true});
   job.detail=null;
   job.problem=null;
@@ -199,14 +199,27 @@ export async function run(job,action,control,save,update) {
   const selected=chosen(job);
   const queue=action.index===undefined ? selected : selected.filter(i=>i===job.items[action.index]);
   const backup=action.type==="backup";
-  if(!backup) await resolveBatch(queue,signal,update,job.verificationTab);
+  for(const item of queue){
+    if(item.direct && !directReady(item)){
+      item.direct=null;
+      item.state="failed";
+      delete item.provider;
+    }
+  }
+  if(!backup){
+    const stop=await resolveBatch(queue,signal,update,job.verificationTab,seconds=>{
+      job.detail=seconds?msg("ffCooldown",seconds):null;
+      update();
+    });
+    if(action.index===undefined)job.deferredReason=stop?.state;
+  }
   signal.throwIfAborted();
   if(backup || job.settings.mirrors || job.items.every(i=>i.onlyMirror)){
     await fill(job,queue,control,update,status);
   }
   signal.throwIfAborted();
   job.detail=null;
-  job.phase=selected.length && selected.every(i=>i.direct) ? "complete" : "partialJob";
+  job.phase=selected.length && selected.every(directReady) ? "complete" : "partialJob";
   if(!job.notified || job.notified!==job.phase){
     job.notified=job.phase;
     await control.monitor?.notify("notifyExtract",job.phase==="complete"?"extractDone":"partialJob",job.title,job.id);

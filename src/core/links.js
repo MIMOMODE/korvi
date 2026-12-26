@@ -407,7 +407,7 @@ export async function extract(url,signal,onStatus,liveHTML,automatic=true) {
   }
   const game = gameURL(url);
   let title = msg("list","FuckingFast"), items = [], pastes = [url.href];
-  let mirrors = new Map(), mirrorPastes = [], listFailure, meta,fitGirlTorrent,reviewLinks=[];
+  let mirrors = new Map(), mirrorPastes = [], listFailure, failedHost, meta,fitGirlTorrent,reviewLinks=[];
   if (game) {
     onStatus(msg("reading"));
     ({title,meta,items,pastes,mirrors,mirrorPastes,fitGirlTorrent,reviewLinks} = parseGame(liveHTML || await getText(url,signal),url));
@@ -433,7 +433,10 @@ export async function extract(url,signal,onStatus,liveHTML,automatic=true) {
       signal.throwIfAborted();
       if (!game) throw error;
       // A broken list must not prevent trying the other hosts.
-      if (!provider || ![...mirrors.values()].some(m=>m[provider])) listFailure ??= error;
+      if (!listFailure && (!provider || ![...mirrors.values()].some(m=>m[provider]))) {
+        listFailure=error;
+        failedHost=mirrorNames[provider] || "FuckingFast";
+      }
     }
   }
   if (!game && !items.length) {
@@ -448,7 +451,7 @@ export async function extract(url,signal,onStatus,liveHTML,automatic=true) {
   const missing = gaps(items);
   const warnings = [];
   if(reviewLinks.length && !items.length) warnings.push(msg("reviewOnly"));
-  if (listFailure) warnings.push(msg("readFail"));
+  if (listFailure) warnings.push(listFailure.detail ? msg("sourceListFailure",failedHost,listFailure.detail) : msg("readFail"));
   if (missing.length) warnings.push(msg("gaps",missing.join(", ") + (missing.length === 10 ? "…" : "")));
   return {title,meta,items,fitGirlTorrent,reviewLinks,mirrorPastes,warnings,listFailure:!!listFailure,warning:warnings.length ? {toString:()=>warnings.join(" ")} : ""};
 }

@@ -1,12 +1,16 @@
-# Korvi 1.2 user guide
+# Korvi 1.3 user guide
 
-[Quick start and example](../README.md) · [Français](LIS-MOI.txt) · [العربية](README.txt) · [Release files](https://github.com/MIMOMODE/korvi/releases/tag/v1.2)
+[Quick start and example](../README.md) · [Français](GESTIONNAIRE-FR.md) · [العربية](README.txt) · [Release notes](RELEASE-1.3.md) · [GitHub release](https://github.com/MIMOMODE/korvi/releases/tag/v1.3)
 
-Use the popup for page extraction and the Windows app for downloads. To use JDownloader, load the extension from the same installer and follow [JDownloader and recovery](#jdownloader-and-recovery).
+The [Windows x64 installer](https://github.com/MIMOMODE/korvi/releases/download/v1.3/Korvi-Manager-v1.3-setup.exe) includes Korvi Manager and the browser extension. [Install both](#install-the-windows-suite) to send downloads from your browser. If you use FitGirl, DODI or Online-Fix, keep your usual game settings and choice of [JDownloader](#jdownloader-and-recovery) or Korvi Manager. The optional browser tools use Korvi Manager directly.
 
 | I want to… | Go to |
 | --- | --- |
 | Verify the installer before opening it | [Verify a download](#verify-a-download) |
+| Paste a list or import a text file | [Import HTTPS links](#import-https-links) |
+| Send a link or take over browser downloads | [Choose what the browser sends](#choose-what-the-browser-sends) |
+| Save a video or export an audio track | [Save a video](#save-a-video) · [Export audio](#export-audio) |
+| Check a failed transfer or copy a report | [Troubleshoot an incomplete batch](#troubleshoot-an-incomplete-batch) |
 | Choose a folder, limit speed or schedule downloads | [Performance and window behavior](#performance-and-window-behavior) |
 | Pause, resume or delete files | [Download controls](#download-controls) |
 | Select languages, recover missing parts or queue several pages | [Choose files](#choose-files-and-extract) · [Queue and game details](#queue-and-game-details) |
@@ -19,12 +23,12 @@ Use the popup for page extraction and the Windows app for downloads. To use JDow
 
 ## Verify a download
 
-On the [Korvi 1.2 release page](https://github.com/MIMOMODE/korvi/releases/tag/v1.2), download only **Korvi-Manager-v1.2-setup.exe**. Expand **Verify the installer (optional)** to see the SHA-256 and project signature.
+On the [Korvi 1.3 release page](https://github.com/MIMOMODE/korvi/releases/tag/v1.3), download **Korvi-Manager-v1.3-setup.exe**. You can ignore GitHub’s source archives. The [1.3 release notes](RELEASE-1.3.md) give the installer’s SHA-256 and project signature.
 
 Open PowerShell in your download folder. Run the following command and compare all 64 characters in the **Hash** column with the published SHA-256. Uppercase and lowercase are equivalent.
 
 ```powershell
-Get-FileHash -Algorithm SHA256 -LiteralPath ".\Korvi-Manager-v1.2-setup.exe"
+Get-FileHash -Algorithm SHA256 -LiteralPath ".\Korvi-Manager-v1.3-setup.exe"
 ```
 
 For an independent signature check, use Node.js 22.15+ and a trusted Korvi checkout with the project public key. From the checkout, run the following commands in PowerShell. Adjust the path if you saved the EXE outside Downloads. At the prompt, paste the Base64 project signature from the release notes.
@@ -34,18 +38,16 @@ $signature = Read-Host "Paste the Base64 project signature"
 node --input-type=module -e "import { readFile } from 'node:fs/promises'
 import { verifySignature } from './src/update/signature.js'
 await verifySignature(await readFile(process.argv[1]), Buffer.from(process.argv[2], 'base64'))
-console.log('Verified Korvi installer signature')" "$HOME\Downloads\Korvi-Manager-v1.2-setup.exe" $signature
+console.log('Verified Korvi installer signature')" "$HOME\Downloads\Korvi-Manager-v1.3-setup.exe" $signature
 ```
 
 The check reads the installer without running it. Look for **Verified Korvi installer signature**. If either check fails, stop and verify the download source. The signature covers the installer only.
 
 ## Install the Windows suite
 
-1. [Download the Windows x64 installer](https://github.com/MIMOMODE/korvi/releases/download/v1.2/Korvi-Manager-v1.2-setup.exe) and [verify it](#verify-a-download). If Korvi Manager is already running, exit it from the tray first. Windows may show an unknown publisher because the EXE lacks Authenticode signing.
-2. Run **Korvi-Manager-v1.2-setup.exe**. Choose **Chrome**, **Opera**, **Firefox**, **Brave** or **Zen** from the **Browser** dropdown before clicking **Install and open**. Choose Opera for Opera GX.
-3. Click **Copy path** in setup. Follow the instructions for your browser.
-
-If the installer only lists three browsers, select **Chrome** for Brave or **Firefox** for Zen. Copy the path, then open the page below in your preferred browser.
+1. [Download the Windows x64 installer](https://github.com/MIMOMODE/korvi/releases/download/v1.3/Korvi-Manager-v1.3-setup.exe) and [verify it](#verify-a-download). Windows may show an unknown publisher because the EXE lacks Authenticode signing. If you are [upgrading](#updates), pause transfers and exit Korvi Manager from the tray first.
+2. Run **Korvi-Manager-v1.3-setup.exe**. Choose **Chrome**, **Opera**, **Firefox**, **Brave** or **Zen** from the **Browser** dropdown before clicking **Install and open**. Choose Opera for Opera GX.
+3. Click **Copy path** in setup. Follow the instructions for your browser. If it already has Korvi loaded from the same folder, reload that entry and refresh your open tabs.
 
 | Browser | Page to open if needed | What to do |
 | --- | --- | --- |
@@ -54,11 +56,15 @@ If the installer only lists three browsers, select **Chrome** for Brave or **Fir
 | Brave | `brave://extensions/` | Turn on **Developer mode**, click **Load unpacked** and select the copied folder. |
 | Firefox or Zen | `about:debugging#/runtime/this-firefox` | Click **Load Temporary Add-on…**, paste the copied path to `manifest.json` and click **Open**. Repeat after each browser restart. |
 
+**After restarting Zen or Firefox** open **Start → Korvi → Reload Korvi in Zen** or **Reload Korvi in Firefox**. Click **Copy path**, then **Load Temporary Add-on…** in the browser and open the copied file. If your build has no shortcuts, open the page in the table and paste `%LOCALAPPDATA%\Korvi\firefox\manifest.json` directly in the file picker. Keep AppData. Reloading the add-on leaves the desktop queue intact. This temporary installation still requires browser confirmation after each restart.
+
+Use **Start → Korvi → Korvi Manager** to open your queue. Use **Korvi Setup** to add a browser or repair the installed files.
+
 | Chrome | Opera | Firefox |
 | --- | --- | --- |
 | ![Choose a Chrome folder](setup-chrome.png) | ![Choose an Opera folder](setup-opera.png) | ![Select the Firefox manifest](setup-firefox.png) |
 
-Setup installs the manager for your Windows account and registers its native messaging host. Keep the browser files in place. You can remove the installer. Pin Korvi and refresh open game tabs. Choose **Settings → Download manager → Korvi Manager**, then **Open Korvi Manager** to check the connection.
+Setup installs the manager for your Windows account and registers its native messaging host. Keep the browser files in place. You can remove the installer. Pin Korvi and refresh open game tabs. Choose **Settings → Downloads → Download manager → Korvi Manager**, then **Open Korvi Manager** to check the connection.
 
 | What you need | Where to find it |
 | --- | --- |
@@ -84,11 +90,75 @@ To add another browser, run setup again and select it. Chrome, Opera and Brave s
 
 With Korvi Manager, **Auto-start torrents** defaults to on for eligible DODI and Online-Fix articles. Peers can see your IP address and receive data. **Auto-start selected files** controls complete archive batches separately.
 
+## Import HTTPS links
+
+For a single file, choose **Add download** (Ctrl+N) in Korvi Manager. For a batch, **Import links** (Ctrl+I) accepts up to 3,000 public HTTPS links. A TXT file must be UTF-8 and no larger than 4 MiB.
+
+1. Choose **Paste links** or **Open TXT**. Use one address per line. Add ` | filename.ext` to set a name. You can try this sample to see how Korvi flags a duplicate without starting a download.
+
+   ```text
+   https://example.org/field-recording.wav
+   https://example.org/notes.pdf
+   https://example.org/notes.pdf
+   https://example.org/download?id=42 | Transcription.pdf
+   ```
+
+2. For your own files, **Check headers** asks each server for names and sizes. Edit **File name** if needed. Correct flagged rows or select **Queue valid links only** to leave them out.
+3. Enter a **Folder name** and choose a **Category**. To change where future batches in this category go, choose **Set folders → Choose → Save folders**. **Reset** restores the default location. Existing downloads stay where they are.
+4. Check the number on the **Queue** button, then click it. Expand the batch in Manager to see each file.
+
+![Link import with a repeated address and a missing file name](manager-links.png)
+
+## Choose what the browser sends
+
+Open **Settings → Browser** in the extension. All three tools start off. Enable only the ones you need.
+
+| Tool | How to use it |
+| --- | --- |
+| **Right-click menu** | Right-click an HTTPS link, image, audio file or video and choose **Download with Korvi**. Check the source and file name, then select **Send to Korvi**. |
+| **Media in this tab** | Open a public HTTPS page, click the video button in the popup and select an available source. Scanning runs only when you ask. Embedded players and temporary `blob:` links may have no usable source. |
+| **Browser downloads** | Allow download access. Under **Site rules**, add the file domain without a path, for example `downloads.example.org`. If the page uses a different domain, add that too. Permissions cover subdomains. Other sites keep downloading in the browser. |
+
+<img src="popup-browser.png" width="365" alt="Optional browser tools and download rules"> <img src="popup-media.png" width="365" alt="Media sources detected in a tab">
+
+Choose **Ask** to decide for each eligible download, **Korvi** for automatic transfers or **Browser** to make an exception. The most specific rule for the file domain wins. To limit transfers to large archives, try **Minimum size (MiB)** of `50` and **Included file types** of `zip, 7z`. Files of unknown size stay in the browser when you set a positive minimum.
+
+With **Ask**, closing the prompt keeps the file in your browser. When you choose Korvi, the browser pauses while Manager checks the file. Korvi cancels the browser copy only after Manager confirms its queue entry. If Manager is unavailable or outside scheduled hours, check the browser. If you see an uncertain result, check both queues before retrying.
+
+Automatic transfers require a public HTTPS download. Private windows, redirects, downloads submitted by forms using POST, programs, torrents and supported game sources are excluded. To stop automatic transfers and release their site permissions, turn off **Browser downloads**.
+
+## Save a video
+
+For a direct MP4 or WebM link, use **Add download**. For a finished, unencrypted HLS or DASH video, you need the playlist URL and a separate copy of FFmpeg. Save only media you have permission to download. Live streams, DRM, encrypted segments and some complex playlists are unsupported.
+
+1. Get a trusted Windows build from [the FFmpeg download page](https://ffmpeg.org/download.html). Verify the archive against its publisher’s checksum and extract it to a folder you plan to keep.
+2. In Manager, choose **Media** (Ctrl+M) → **Audio tools → Choose tools**. Select the folder containing both `ffmpeg.exe` and `ffprobe.exe`. Check the paths and each program’s hash before approving. The archive has a different hash. Repeat this step if you replace the programs.
+3. Choose **Media → Video link**, paste the public `.m3u8` or `.mpd` link and click **Inspect**. You can also select a playlist from **Media in this tab**.
+4. Choose **Video quality**, audio and optional subtitles. Available tracks depend on the quality. Check the file name and click **Queue video**. Manager saves an MKV in the **Video** category.
+
+![Video quality, audio and subtitle selection in Korvi Manager](manager-video.png)
+
+Allow space for the temporary tracks and final MKV. Size estimates depend on the playlist’s duration and bitrate. On resume, Manager checks saved segments. If the playlist changed, inspect a fresh link and start a separate transfer. Video downloads wait until you leave **Gaming** mode.
+
+## Export audio
+
+[Connect FFmpeg and FFprobe](#save-a-video) once. Choose **Media → Audio tools → Open media** and select a local file, or use **Extract audio…** on a completed video. Choose the track and format, then click **Export audio** and select a new destination. The source stays intact.
+
+| Format | Use it to |
+| --- | --- |
+| **Original** | Copy a compatible track without re-encoding or further quality loss. |
+| **MP3**, **AAC** or **Opus** | Choose a smaller file or a format your player accepts. |
+| **FLAC** or **WAV** | Prepare audio for editing. A larger file cannot restore detail lost in the source. |
+
+![Audio export with two available language tracks](manager-audio.png)
+
+Keep the audio window open. Switching to **Gaming** interrupts conversion and it starts again when you leave that mode. Local exports do not resume after closing Manager.
+
 ## Performance and window behavior
 
 Select a mode in the dashboard or the tray menu. The choice survives restart. All modes respect scheduled hours.
 
-To change the download location, open **Settings → Download location → Choose**, pick a writable folder and select **Save settings**. **Default** restores the original location. This applies to new batches from both the extension and the desktop. Existing files and partial transfers keep their original paths, even after restart. JDownloader uses its own settings.
+To change the download location, open **Settings → Downloads → Download location → Choose**, pick a writable folder and select **Save settings**. **Default** restores the original location. This applies to new batches from both the extension and the desktop. Existing files and partial transfers keep their original paths, even after restart. JDownloader uses its own settings.
 
 | Mode | What changes |
 | --- | --- |
@@ -98,7 +168,7 @@ To change the download location, open **Settings → Download location → Choos
 
 For a new large HTTP download, select **Full speed** before starting. When the server supports ranges, the manager writes them directly into one temporary file and verifies them in order as they arrive. It records flushed offsets about every eight seconds and on interruption. Older partial downloads keep their original layout until they finish.
 
-The stream settings are upper limits. For new HTTP downloads the first response carries data. Files up to 24 MiB use one stream and compute SHA-256 while writing. Larger range-capable files scale up with size, so adding more connections won't necessarily make one download faster. See the [measured results](BENCHMARKS.md).
+The stream settings are upper limits. Files up to 24 MiB use one stream. Larger files can use several if the server supports byte ranges. Korvi can reduce the connection count for comparable transfers and adjust it based on throughput. The HTTPS engine shares a limit of 32 open responses across all jobs, with up to 16 per host. Segmented video has lower limits. See the [download benchmarks](BENCHMARKS.md) and [media tests](BENCHMARK-MEDIA.md).
 
 When switching, eligible active ranged transfers are requeued and continue from saved pieces. Existing non-resumable transfers can finish under the shared rate limit. Ongoing extraction can finish. Tune the gaming cap to leave bandwidth for your game. No fixed cap guarantees latency on every connection.
 
@@ -109,15 +179,19 @@ When switching, eligible active ranged transfers are requeued and continue from 
 3. Reopen Settings to check the saved path. Add a new batch named `Distant Shores`. Its folder icon opens `D:\Downloads\Korvi\Distant Shores` if that name is available.
 4. To limit downloads to the night, set **Start hour (local)** to `22` and **End hour** to `7`. Reset both to `0` to download all day.
 
-![Download location, bandwidth, daily hours, close behavior and extraction options in Windows Settings](manager-settings.png)
+| Download location and extraction | Daily schedule |
+| --- | --- |
+| ![Download location and extraction choices](manager-settings.png) | ![Schedule spanning midnight](manager-schedule.png) |
+
+Use **Speed limits** for connection and bandwidth settings. Open **App behavior** for startup, close behavior and alerts.
 
 ### Keep the queue running
 
 ![Close prompt with Exit app, Minimize to tray and Don’t ask again](close.png)
 
-Close the window to choose between **Minimize to tray** and **Exit app**. **Don’t ask again** remembers the choice under **Settings → When closing the window**. The title bar minimize button sends the window to the taskbar. **Exit manager** in the tray always quits the app.
+Close the window to choose between **Minimize to tray** and **Exit app**. **Don’t ask again** remembers the choice under **Settings → App behavior → When closing the window**. The title bar minimize button sends the window to the taskbar. **Exit manager** in the tray always quits the app.
 
-Search by title or filename with Ctrl+F. Ctrl+N adds a transfer. Open a row’s game folder with the folder icon. Select one or more rows and press **Delete**, or choose **Delete download and files…** from the right-click or three-dot menu. After confirmation, the manager stops the selection, waits for open writes, then permanently deletes the selected downloads and partial files. Already extracted copies stay on disk. **Remove from list…** leaves files on disk. **Cancel download** keeps the row and data for Retry. The extension refreshes progress on its next sync and retains the extraction links.
+Search by title or filename with Ctrl+F. Ctrl+N adds a transfer. Open a row’s game folder with the folder icon.
 
 ## Download controls
 
@@ -126,6 +200,8 @@ A multipart batch starts collapsed. Its row shows combined progress and speed. C
 Drag from empty space below the rows or the narrow left margin to select several downloads. Hold Ctrl to add to your selection. Drag toward the top or bottom edge to scroll. Select the group row to act on all its files, or expand the group and select individual files. Check your selection before deleting.
 
 ![Korvi Manager showing the individual downloads inside an expanded batch](manager-expanded.png)
+
+**Delete download and files…** permanently deletes the selected downloads and partial files. Extracted copies stay on disk. To keep all files, use **Remove from list…**. To retry later, use **Cancel download** to keep both the row and its data. To delete files, select the rows, press **Delete** and confirm. Manager stops active transfers first. The extension refreshes progress on its next sync and retains the extraction links.
 
 After sending, the extension checks that the batch appears in Manager. **Send unconfirmed** means it could not verify receipt. Open Manager, clear any search or filter and check **All** before retrying. A confirmed batch can still be queued, paused or waiting for metadata.
 
@@ -179,6 +255,14 @@ When a FitGirl page lists a single matching torrent and the direct selection is 
 
 Local files opened with **Open torrent** and restored jobs retain the existing review flow. Turn off **Auto-start torrents** to choose when to send fresh article torrents. File and piece checks cannot establish publisher identity or rule out malware. Scan downloads before opening anything. Use only authorized files.
 
+## Troubleshoot an incomplete batch
+
+- Select **Show missing parts** to see the affected files. A host can leave some links unchecked. Wait for a rate limit to expire or complete the host’s check, then use **Retry**. Check the full selection before sending.
+- A confirmed handoff means Manager has the files in its queue. Check **Settings → Schedule** for the daily window. Unknown sizes use a completed file count until the total is known.
+- Open **Attention** and double-click a file for details. A missing file, invalid filename, duplicate destination, unavailable peer and failed hash check require different actions. For a local torrent use **Open torrent**. For a magnet, review the request to contact peers and verify the file list before starting.
+- To share an issue, choose **… → Details → Diagnostics** on the affected row. Check the report, then click **Copy report**. It includes the version, mode, state, issue category, progress and retry counts. It omits file names, paths, identifiers, links and raw error text. You decide where to paste it. Korvi sends nothing automatically.
+- Set extension notifications under **Settings → Display and alerts**. In Manager use **Settings → App behavior → Desktop notifications**. Manager groups batch results and spaces Windows notifications at least ten seconds apart.
+
 ## Remove or upgrade the Windows app
 
 Exit from the tray before installing a newer manager. To unregister the integration, run `& "$env:LOCALAPPDATA\Korvi\bin\Korvi.Manager.exe" --unregister` in PowerShell after exiting. Remove the extension through the browser. The app directory, library and downloads remain until you remove them. Back up anything you want to keep.
@@ -210,7 +294,7 @@ Local Click’n’Load remains available without an account. Its acknowledgment 
 3. Submit a new selection. The extension sends an encrypted add-links request with a unique package marker. It reads the package’s downloaded bytes, total size, speed and reported ETA from JDownloader. **Queue** shows transfers from this browser session. Renaming the package or removing its marker can prevent matching. Unknown ETA and offline devices are shown explicitly.
 4. Sign in again after restarting the browser or if the session expires. **Use local mode** disconnects the extension and clears the session’s monitor. Changing devices or disconnecting does not cancel existing JDownloader downloads.
 
-The extension checks active packages about every five seconds while the popup is open and about every 30 seconds in the background. Browser scheduling can delay checks. **Settings → Desktop notifications** has independent switches for extraction and download events. Connected mode reports observed activity. Local mode reports an accepted start request. Desktop alerts depend on browser and OS permissions.
+The extension checks active packages about every five seconds while the popup is open and about every 30 seconds in the background. Browser scheduling can delay checks. **Settings → Display and alerts → Desktop notifications** has independent switches for extraction and download events. Connected mode reports observed activity. Local mode reports an accepted start request. Desktop alerts depend on browser and OS permissions.
 
 ## JDownloader and recovery
 
@@ -222,9 +306,11 @@ One extraction runs at a time. Close the popup freely and reopen it to check pro
 
 ## Updates
 
-If you installed 1.2 before automatic retries were added, run the updated installer. The extension skips releases with the same version. For any upgrade, let active transfers finish or pause them and exit Manager from the tray. Run the latest EXE for installer-only releases and for Firefox or Zen. Choose the same browser and reload the extension. The in-browser updater handles signed stable extension archives in supported Chromium browsers. Choose **Settings → Check for updates**. A newer release opens a small installation window after confirmation. Choose the extracted extension folder when requested. Keep the installation window open until the extension reloads. Folder access can be reused while permission lasts.
+Version 1.3 ships as one Windows installer. **Settings → Check for updates** can point you to the [release page](https://github.com/MIMOMODE/korvi/releases/tag/v1.3). Use the EXE to update both Manager and the extension.
 
-The updater requires a detached ECDSA P-256 signature over the ZIP, verified with the installed public key. It also checks GitHub’s asset digest, the file inventory and the installed files. Changes to managed files or checked manifest permissions stop the update. It writes the manifest last and attempts to restore files on failure. A missing or invalid signature blocks installation. Independent verification applies to in-app updates from this version onward. The first installation must come from a trusted source. For a development checkout use Git to manage updates.
+1. Finish or pause active transfers and exit Manager from the tray. Keep the original download folders, partial files and `%LOCALAPPDATA%\Korvi` in place.
+2. [Verify the installer](#verify-a-download), run it under the same Windows account and choose your browser.
+3. [Reload the extension](#install-the-windows-suite) in each browser you use. Refresh open tabs. Open Manager and resume paused jobs. If the server cannot resume a file or the source has changed, that file may need to start again.
 
 ## Permissions and privacy
 
@@ -244,7 +330,11 @@ The updater requires a detached ECDSA P-256 signature over the ZIP, verified wit
 | Localhost | Contact JDownloader at `127.0.0.1:9666`. |
 | GitHub API and release assets | Check and download releases on request. |
 | Local storage and the approved directory | Save preferences, history, the update folder handle and a temporary update flag. |
-| Downloads, optional | Match a recent DataNodes download on request, or a new torrent attachment for an opted-in host. The local torrent request includes a filename, size and timestamp. It excludes the download path and signed host URL. |
+| Downloads, optional | Match a recent DataNodes download on request or a new torrent attachment for an opted-in host. The local torrent request includes a filename, size and timestamp. It excludes the download path and signed host URL. If you enable **Browser downloads**, Korvi can pause, resume or cancel matching browser downloads. |
+| Active tab and context menus | Show the optional HTTPS link action and inspect media sources in the selected page when you click the media button. |
+| Optional HTTPS sites | Match a recent public download request on a site you authorized or one of its subdomains. Turning off **Browser downloads** releases those site permissions while retaining access used for game sources. |
+
+When you send a file to Manager, the browser can temporarily store its URL for this session. Korvi keeps a download ID, timestamp, request ID and transfer stage to recover interrupted handoffs. Manager receives the selected URL, file name, request ID and any known size or media type. URLs can contain private tokens. Korvi excludes browser cookies, authorization headers and local download paths from this message.
 
 The current job, paste keys and resolved links use browser session storage. Remove queue entries separately if you want to remove saved queue metadata. History keeps up to 20 distinct sources on this device with titles, timestamps, counts, status, pack choices and up to 250 manual filename changes per job. It omits paste keys, manual mirror URLs and signed links. Remove individual entries or clear all under **History**. Turning off history prompts to clear existing entries. Clearing history leaves the current session visible until you select **New extraction**.
 

@@ -127,7 +127,7 @@ static partial class Checks
                 Due(file);
             }
             app.Tick();await Wait(app);app.Tick();
-            Expect(file.State=="Failed" && !file.Busy && mirrors.Requests==14 && alerts.SequenceEqual(["HTTP 502"]),
+            Expect(file.State=="Failed" && !file.Busy && mirrors.Requests==14 && alerts.Count==1 && alerts[0].StartsWith("HTTP 502"),
                 "Exhausted mirrors stop once and report the last temporary error");
             app.Control(file.Id,"retry");
             Expect(file.State=="Queued" && file.RetryCount==0 && file.RetryAt==default,"Explicit retry resets the budget");
@@ -147,10 +147,10 @@ static partial class Checks
             Expect(file.State=="Paused" && limited.Requests==1,"Pause prevents a scheduled retry");
             app.Control(file.Id,"resume");app.Tick();await Wait(app);
             app.Control(file.Id,"cancel");Due(file);app.Tick();
-            Expect(file.State=="Cancelled" && limited.Requests==2,"Cancel prevents a scheduled retry");
+            Expect(file.State=="Cancelled" && limited.Requests==1,"Resume and cancel respect an active host Retry-After");
             app.Control(file.Id,"retry");app.Tick();await Wait(app);
             await app.RemoveAsync([file],true);app.Tick();
-            Expect(app.List().Length==0 && limited.Requests==3,"Removing a waiting download leaves no scheduled request");
+            Expect(app.List().Length==0 && limited.Requests==1,"Explicit retry and removal cannot bypass a host Retry-After");
         }
         using(var app=Open("renew",new RetryPeer((_,attempt)=>attempt==1?new(HttpStatusCode.Forbidden):Ok()))){
             app.Add(Id(),"Renew",[new("part.rar",[original],Page:page)]);
