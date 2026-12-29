@@ -11,6 +11,36 @@ static partial class Checks
     // Called on the Windows Forms test thread, with a fixture root and a fake browser.
     internal static void VerifyReloadWindow(string parent,Action<Control,string> capture,Action<bool,string> require){
         VerifyMediaWindow(capture,require);
+        var sample=Path.Combine(parent,"setup-picker");
+        var custom=Path.Combine(parent,"chosen downloads");
+        var db=Path.Combine(sample,"data","library.v2");
+        Directory.CreateDirectory(Path.GetDirectoryName(db)!);
+        Store.Save(db,new Library{Settings=new Options{DownloadRoot=custom}});
+        var original=File.ReadAllBytes(db);
+        int picks=0;
+        using(var edit=new SetupWindow(sample,_=>throw new Exception("Unexpected install"),
+            (_,_)=>Task.FromResult(false),chooseFolder:current=>{
+                if(++picks==1)return null;
+                return Path.Combine(parent,"new location");
+            }){StartPosition=FormStartPosition.Manual,Location=new(-5000,-5000)}){
+            edit.Shown+=(_,_)=>edit.BeginInvoke(()=>{
+                ActionButton Button(string text)=>edit.Controls.OfType<ActionButton>().Single(b=>b.Text==text);
+                var label=edit.Controls.OfType<Label>().Single(l=>l.AccessibleName=="Download location");
+                require(label.Visible && label.Text==custom && edit.DownloadChange==null,"Setup shows the saved folder");
+                Button("Choose").PerformClick();
+                require(picks==1 && edit.DownloadChange==null,"Cancelling the picker preserves the current folder");
+                Button("Choose").PerformClick();
+                edit.Controls.OfType<ComboBox>().Single().SelectedItem=SetupBrowser.Zen;
+                require(edit.DownloadChange==Path.Combine(parent,"new location") && label.Text==edit.DownloadChange,
+                    "Switching browsers keeps the chosen folder");
+                Button("Default").PerformClick();
+                require(edit.DownloadChange==SetupPackage.DefaultDownloads && !Button("Default").Enabled,
+                    "Default resets the location on an existing installation");
+                Button("Cancel").PerformClick();
+            });
+            edit.ShowDialog();
+            require(File.ReadAllBytes(db).SequenceEqual(original),"Cancelling setup preserves the original queue");
+        }
         var root=Path.Combine(parent,"reload");
         string source=Path.Combine(parent,"reload-fixture.bin");
         File.WriteAllText(source,"non-executable fixture");
@@ -50,9 +80,49 @@ static partial class Checks
         missing.ShowDialog();
     }
 
+    static async Task CheckSetupDownloads(string parent,string source){
+        string root=Path.Combine(parent,"custom setup"),db=Path.Combine(root,"data","library.v2");
+        string first=Path.Combine(parent,"game files é"),second=Path.Combine(parent,"new files");
+        Expect(SetupPackage.DownloadLocation(root)==SetupPackage.DefaultDownloads && !File.Exists(db),
+            "Setup previews the default location without creating a library");
+        SetupPackage.InstallInto(root,source,()=>{},downloads:first+Path.DirectorySeparatorChar);
+        Expect(Directory.Exists(first) && SetupPackage.DownloadLocation(root)==first,
+            "First installation saves a writable, normalized download location");
+        var library=Store.Load(db);
+        library.Settings.Mode=DownloadMode.Gaming;
+        var partial=new Transfer{Name="sample.bin",Title="Sample",FolderName="Sample",
+            DownloadRoot=first,State="Paused",Bytes=4,PartCount=1,Size=10};
+        library.Items.Add(partial);
+        Directory.CreateDirectory(Path.Combine(first,"Sample"));
+        string part=Path.Combine(first,"Sample",".fg-"+partial.Id+".0");
+        File.WriteAllText(part,"data");
+        Store.Save(db,library);
+        var before=File.ReadAllBytes(db);
+        SetupPackage.InstallInto(root,source,()=>{},SetupBrowser.Firefox);
+        Expect(File.ReadAllBytes(db).SequenceEqual(before),"Adding a browser leaves saved download settings untouched");
+        await Reject(()=>Task.Run(()=>SetupPackage.InstallInto(root,source,()=>{},downloads:source)),
+            "Setup refuses a file as the download destination");
+        await Reject(()=>Task.Run(()=>SetupPackage.InstallInto(root,source,()=>throw new IOException("failed"),downloads:second)),
+            "Setup reports registration failure when also changing the download location");
+        Expect(File.ReadAllBytes(db).SequenceEqual(before),"Failed setup restores the encrypted library byte for byte");
+        SetupPackage.InstallInto(root,source,()=>{},downloads:second);
+        using(var manager=new Manager(Path.GetDirectoryName(db)!,SetupPackage.DefaultDownloads,new Peer())){
+            var job=manager.List().Single();
+            Expect(manager.Downloads==second && manager.Settings.Mode==DownloadMode.Gaming &&
+                job.State=="Paused" && job.Bytes==4 && manager.Folder(job)==Path.Combine(first,"Sample") &&
+                File.ReadAllText(part)=="data","Changing the setup folder keeps existing settings, partial data and transfer paths");
+        }
+        string pipe="Korvi.setup-check."+Guid.NewGuid().ToString("N");
+        using(var running=new Mutex(false,@"Local\"+pipe)){
+            await Reject(()=>Task.Run(()=>{using var blocked=SetupPackage.LockManager(pipe);}),
+                "Folder changes require exclusive access to the Manager library");
+        }
+        using var accepted=SetupPackage.LockManager(pipe);
+    }
+
     static async Task CheckSetup(string parent){
         var root=Path.Combine(parent,"Korvi setup é & tests","Korvi");
-        var source=Path.Combine(parent,"Korvi-Manager-v1.3-setup (2).exe");
+        var source=Path.Combine(parent,"Korvi-Manager-v1.3.1-setup (2).exe");
         var folder=Path.Combine(root,"extension");
         var manifest=Path.Combine(folder,"manifest.json");
         var exe=Path.Combine(root,"bin","Korvi.Manager.exe");
@@ -60,7 +130,9 @@ static partial class Checks
         var saved=Path.Combine(root,"data","library.v2");
         var marker=Path.Combine(folder,"user.txt");
         File.WriteAllText(source,"manager fixture");
-        Expect(SetupPackage.IsInstaller(source) && SetupPackage.IsInstaller("Korvi-Manager-v1.3-setup.exe") && SetupPackage.IsInstaller("Korvi-Manager-v1.2-setup.exe") &&
+        await CheckSetupDownloads(parent,source);
+        Expect(SetupPackage.IsInstaller(source) && SetupPackage.IsInstaller("Korvi-Manager-v1.3.1-setup.exe") &&
+            SetupPackage.IsInstaller("Korvi-Manager-v1.3-setup.exe") && SetupPackage.IsInstaller("Korvi-Manager-v1.2-setup.exe") &&
             !SetupPackage.IsInstaller("Korvi.Manager.exe") && !SetupPackage.IsInstaller("other-setup.exe.txt"),"Installer detects duplicate download filenames");
         int registrations=0;
         SetupPackage.InstallInto(root,source,()=>registrations++);

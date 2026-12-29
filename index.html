@@ -60,7 +60,7 @@
         </div>
         <label for="address" id="addressLabel" data-i18n="sourceLabel"></label>
         <div class="field">
-          <svg aria-hidden="true"><use href="#link"/></svg><input dir="ltr" type="text" inputmode="url" spellcheck="false" autocomplete="off" placeholder="https://fitgirl-repacks.site/…" maxlength="2048" id="address">
+          <svg aria-hidden="true"><use href="#link"/></svg><input dir="ltr" type="text" inputmode="url" spellcheck="false" autocomplete="off" placeholder="https://fitgirl-repacks.site/…" maxlength="65536" id="address">
           <button type="button" id="clear" class="icon" data-title="clear" data-aria-label="clear"><svg aria-hidden="true"><use href="#cross"/></svg></button>
         </div>
         <div id="quick">
@@ -113,7 +113,14 @@
       <footer id="actions" hidden>
         <div class="line">
           <span id="chosen"></span>
-          <select id="mode" data-aria-label="export"><option value="direct" data-i18n="direct"></option><option value="readyOnly" data-i18n="readyOnly"></option><option value="filekeeper" data-i18n="fkMixed"></option><option value="datanodes" data-i18n="dnMixed"></option><option value="page" data-i18n="pages"></option></select>
+          <select id="mode" data-aria-label="export">
+            <option value="direct" data-i18n="direct"></option>
+            <option value="dnOnly" data-i18n="dnOnly" hidden></option>
+            <option value="readyOnly" data-i18n="readyOnly"></option>
+            <option value="filekeeper" data-i18n="fkMixed"></option>
+            <option value="datanodes" data-i18n="dnMixed"></option>
+            <option value="page" data-i18n="pages"></option>
+          </select>
         </div>
         <p id="modeHint"></p>
         <div class="buttons"><button type="button" id="prepareLinks" data-i18n="prepareLinks" hidden></button><button type="button" id="save" class="icon" data-title="save" data-aria-label="save"><svg aria-hidden="true"><use href="#get"/></svg></button><button type="button" id="copyAll" class="icon" data-title="copy" data-aria-label="copy"><svg aria-hidden="true"><use href="#copy"/></svg></button><button type="button" id="send" class="primary" data-title="send" data-aria-label="send"><svg aria-hidden="true"><use href="#send-icon"/></svg><span data-i18n="send"></span></button></div>

@@ -150,7 +150,7 @@ sealed class Torrents(string cache,HttpTransfers http,Func<DownloadMode>? mode=n
         bool hasData=false;
         foreach(var file in torrent.Files){
             if(Regex.IsMatch(file.Path,@"\.(?:exe|msi|scr|cmd|bat|lnk|ps1|vbs|js|hta)\.[^\\/]+$|\.(?:wsf|wsh|jse|vbe|msix|com)$",RegexOptions.IgnoreCase))
-                throw new InvalidDataException("Unsafe torrent member");
+                throw BlockedMember(file.Path);
             if(Regex.IsMatch(file.Path,@"\.(?:rar|zip|7z|bin|iso|dat|pak|\d{3})$",RegexOptions.IgnoreCase) && file.Length>0)
                 hasData=true;
             if(page.Host=="dodi-repacks.site" && file.Length>0 &&
@@ -240,6 +240,13 @@ sealed class Torrents(string cache,HttpTransfers http,Func<DownloadMode>? mode=n
             throw new InvalidDataException("Invalid torrent metadata");
         return meta;
     }
+    static InvalidDataException BlockedMember(string path){
+        var error=new InvalidDataException("Unsafe torrent member");
+        // Keep the local explanation useful without publishing paths to the
+        // native protocol, diagnostics or a tracker.
+        error.Data["Korvi.BlockedMember"]=Path.GetFileName(path.Replace('/','\\'));
+        return error;
+    }
     static void CheckPath(string path){
         try{Guard.PathParts(path);}
         catch(InvalidDataException){throw new InvalidDataException("Unsafe torrent path");}
@@ -257,7 +264,7 @@ sealed class Torrents(string cache,HttpTransfers http,Func<DownloadMode>? mode=n
             CheckPath(f.Path);
             if(!paths.Add(f.Path.Replace('/','\\')))throw new InvalidDataException("Duplicate torrent member");
             if(f.Path!=excluded && Regex.IsMatch(f.Path,@"\.(lnk|url|hta|scr|cpl|cmd|bat|ps1|js|vbs|reg|pif)$",RegexOptions.IgnoreCase))
-                throw new InvalidDataException("Unsafe torrent member");
+                throw BlockedMember(f.Path);
         }
         return hash;
     }

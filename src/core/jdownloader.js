@@ -3,10 +3,11 @@ import {msg,problem} from "./i18n.js";
 import {directURL,mirrorNames,mirrorURL} from "./links.js";
 
 import {signedFileKeeperURL} from "./filekeeper.js";
-import {dataNodesDirect} from "./datanodes.js";
+import {dataNodesDirect,dataNodesOnlyReady} from "./datanodes.js";
 
 // Les liens déjà résolus sont prioritaires, quel que soit le miroir choisi.
 export function outputLink(item,mode) {
+  if(mode==="dnOnly")return dataNodesOnlyReady(item)?item.direct:mirrorURL(item,"datanodes");
   if(item.external) return externalLink(item.direct,item.torrent) || null;
   if (mode === "page") return item.onlyMirror ? mirrorURL(item,item.onlyMirror) : item.page;
   if (item.direct) {

@@ -97,12 +97,35 @@ static class SetupPackage
         return existing.Count==0?[SetupBrowser.Chrome]:existing.ToArray();
     }
 
-    public static bool Install(SetupBrowser target){
+    internal static string DefaultDownloads=>Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),"Downloads","Korvi");
+
+    const string LibraryFile="data/library.v2";
+    static Library SavedLibrary(string root){
+        CheckPath(root,LibraryFile);
+        CheckPath(root,LibraryFile+".bak");
+        return Store.Load(Path.Combine(root,LibraryFile));
+    }
+
+    internal static string DownloadLocation(string root)=>
+        SavedLibrary(root).Settings.DownloadRoot??DefaultDownloads;
+
+    public static bool Install(SetupBrowser target,string? downloads=null){
         using var mutex=new Mutex(true,@"Local\"+Bridge.Pipe+".Install",out bool first);
         if(!first)throw new IOException("Another Korvi installer is already running.");
-        InstallInto(Bridge.Root,Environment.ProcessPath!,()=>Bridge.Register(target),target);
+        // A browser-only repair never needs to open the library for writing.
+        // When changing the location, exclude Manager for the entire transaction.
+        using var owner=downloads==null?null:LockManager(Bridge.Pipe);
+        InstallInto(Bridge.Root,Environment.ProcessPath!,()=>Bridge.Register(target),target,downloads);
         // Start menu policy may block shortcuts even when installation succeeded.
         return SetupShortcuts.Create(SetupShortcuts.Programs,Bridge.Root,target);
+    }
+
+    internal static Mutex LockManager(string pipe){
+        var owner=new Mutex(false,@"Local\"+pipe,out bool first);
+        if(first)return owner;
+        owner.Dispose();
+        throw new IOException("Exit Korvi Manager from the system tray before changing the download folder. Then try again.");
     }
 
     static void CheckPath(string root,string relative){
@@ -116,8 +139,8 @@ static class SetupPackage
         }
     }
 
-    // Only replace files shipped by this build, keeping the library, downloads and any unrelated files intact.
-    internal static void InstallInto(string root,string source,Action register,SetupBrowser target=SetupBrowser.Chrome){
+    internal static void InstallInto(string root,string source,Action register,SetupBrowser target=SetupBrowser.Chrome,
+            string? downloads=null){
         using var stream=Embedded();
         var files=Read(stream);
         string folder=target.Folder();
@@ -156,6 +179,20 @@ static class SetupPackage
                 Directory.CreateDirectory(Path.GetDirectoryName(staged)!);
                 File.WriteAllBytes(staged,data);
                 paths.Add(path);
+            }
+            if(downloads!=null){
+                var destination=DownloadFolders.Normalize(downloads);
+                var library=SavedLibrary(root);
+                if(!StringComparer.OrdinalIgnoreCase.Equals(destination,library.Settings.DownloadRoot??DefaultDownloads)){
+                    DownloadFolders.EnsureRoot(destination,true);
+                    // Preserve every transfer's saved root. Stage the encrypted preference
+                    // with the binaries so failed registration rolls back both changes.
+                    library.Settings.DownloadRoot=StringComparer.OrdinalIgnoreCase.Equals(destination,DefaultDownloads)
+                        ?null:destination;
+                    Guard.SafeDirectory(Path.Combine(stage,"data"));
+                    Store.Save(Path.Combine(stage,LibraryFile),library);
+                    paths.Add(LibraryFile);
+                }
             }
             foreach(var path in paths){
                 CheckPath(root,path);

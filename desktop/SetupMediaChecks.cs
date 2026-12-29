@@ -30,13 +30,19 @@ static partial class Checks
             var deadline=DateTime.UtcNow.AddSeconds(5);
             setup.Shown+=(_,_)=>setup.BeginInvoke(()=>{
                 picker.SelectedItem=SetupBrowser.Chrome;
+                var downloads=setup.Controls.OfType<Label>().Single(l=>l.AccessibleName=="Download location");
+                require(downloads.Visible && Button("Choose").Enabled && Button("Choose").Visible &&
+                    !Button("Default").Enabled && !downloads.Bounds.IntersectsWith(Button("Choose").Bounds),
+                    "New setup offers the downloads folder before installation");
                 Button("Install and open Chrome").PerformClick();
+                require(!Button("Choose").Enabled && !Button("Default").Enabled,"Lock folder controls while installing");
                 timer.Start();
             });
             timer.Tick+=(_,_)=>{
                 require(DateTime.UtcNow<deadline,"Timed out waiting for media setup");
                 if(step==0 && Shown(progress)){
-                    require(bar.Visible && !picker.Enabled && installs==1 && opens==0 && !setup.Installed,
+                    require(bar.Visible && !picker.Enabled && !Button("Choose").Visible && !Button("Default").Visible &&
+                        installs==1 && opens==0 && !setup.Installed,
                         "Setup waits for the media tools before launching the browser");
                     step++;
                     if(cancel){Button("Cancel").PerformClick();return;}

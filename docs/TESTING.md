@@ -1,5 +1,21 @@
 # Korvi test results
 
+## 1.3.1 release checks
+
+The Windows x64 build passed 290 JavaScript tests and 581 reported Windows checks, including the local browser handoff and WinForms checks. The release build used Node.js 24.20.0 and .NET SDK 10.0.405 with the locked dependency set. The installer’s embedded packages matched the Chromium and Gecko builds, guides and notices. The project signature and SHA-256 were verified before publication.
+
+The pre-release DataNodes test used the regular Chrome profile and the installed Manager with the fixes that shipped in 1.3.1. The installed builds still carried the 1.3 label at the time. Three generated ZIPs of 8 MiB each were uploaded as a guest. They contained test text only. The extension collected the links in one tab and started Manager with **DataNodes only**. One Cloudflare checkbox and Chrome’s multiple-download prompt required interaction.
+
+| Archive | Bytes received in Manager | Compared with original | Final state |
+| --- | ---: | --- | --- |
+| 01 | 97,966 | All received bytes matched | Paused |
+| 02 | 97,966 | All received bytes matched | Paused |
+| 03 | 114,350 | All received bytes matched | Paused |
+
+A local test script paused only this batch once each partial file contained data. All three sources used a numbered DataNodes server over HTTPS on port 8443. No FileKeeper or fallback page was attached. The three browser copies were paused at zero bytes. The existing queue’s byte counts, states and settings were unchanged. This check covered startup and pause only. It did not measure throughput, resume, archive completion or large-file behavior.
+
+The update tests check that versions 1.3 and 1.3.0 offer the 1.3.1 installer and that 1.3.1 does not offer itself again.
+
 ## Automatic media setup in 1.3
 
 The Windows x64 installer pins the archive and executable SHA-256 digests for [FFmpeg and FFprobe 9.1 Essentials](https://github.com/GyanD/codexffmpeg/releases/tag/9.1), [Node.js 24.24.0](https://nodejs.org/dist/v24.24.0/SHASUMS256.txt) and [yt-dlp 2026.12.12](https://github.com/yt-dlp/yt-dlp/releases/tag/2026.12.12). Tool versions are independent of the Korvi version.

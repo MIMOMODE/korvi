@@ -49,7 +49,7 @@ sealed partial class Manager : IDisposable
     public void Dispose(){CloseCaptures();http.Dispose();torrents.Dispose();}
     public Transfer[] List(){lock(gate) return state.Items.ToArray();}
     string Root(Transfer t)=>t.DownloadRoot??DefaultDownloads;
-    public string Folder(Transfer t)=>Path.Combine(Root(t),t.FolderName??t.Batch);
+    public string Folder(Transfer t)=>t.SharedMediaFolder?Root(t):Path.Combine(Root(t),t.FolderName??t.Batch);
     string ReserveFolder(Transfer first,string? location=null){
         string root=location??Downloads;
         DownloadFolders.EnsureRoot(root);

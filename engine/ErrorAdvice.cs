@@ -75,7 +75,17 @@ static class ErrorAdvice
                 case "Unsafe filename":return "Use a Windows file name up to 200 characters, without a path, reserved name or trailing dot.";
                 case "Invalid magnet":return "Paste the complete magnet link including its torrent identifier (xt).";
                 case "Unsafe torrent path":return "A torrent path is invalid on Windows or could leave the download folder. Choose a different torrent.";
-                case "Unsafe torrent member":return "This torrent includes a blocked script, shortcut or executable type. Choose another source.";
+                case "Unsafe torrent member":{
+                    if(error.Data["Korvi.BlockedMember"] is not string file)
+                        return "The torrent lists a blocked file type. Choose another torrent.";
+                    var kind=Path.GetExtension(file).ToLowerInvariant() switch{
+                        ".lnk" or ".url"=>"shortcut",
+                        ".cmd" or ".bat" or ".ps1" or ".vbs" or ".js" or ".jse" or ".vbe" or ".hta" or ".wsf" or ".wsh"=>"script",
+                        ".reg"=>"registry file",
+                        _=>"executable or disguised file"
+                    };
+                    return $"Korvi blocked the {kind} “{file}” in this torrent. The file type triggered this check. Choose a torrent without that file.";
+                }
                 case "Duplicate torrent member":return "Two entries would overwrite the same Windows path. Choose another torrent.";
                 case "Unsafe tracker":case "Private tracker refused":return "A tracker address is invalid or points to a private network. Use a torrent with public trackers.";
                 case "Unresolved tracker":return "A tracker address could not be resolved. Check your connection or use another torrent.";

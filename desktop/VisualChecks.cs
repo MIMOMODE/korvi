@@ -35,6 +35,7 @@ sealed partial class Window
                 bitmap.Save(Path.Combine(path,name+".png"),ImageFormat.Png);
             }
             void Require(bool ok,string what){if(!ok)throw new Exception(what);}
+            view.CheckConnectionSheet(Capture,Require);
             foreach(var target in Enum.GetValues<SetupBrowser>()){
                 SetupBrowser? installed=null,opened=null;
                 string root=@"C:\Users\Alex\AppData\Local\Korvi";
@@ -50,12 +51,17 @@ sealed partial class Window
                     Require(picker.Enabled && picker.Visible,"Choose a browser before installation");
                     Require(setup.Controls.OfType<Label>().Any(l=>l.Visible && l.Text.StartsWith(target+" ")),
                         "Setup summary names "+target);
-                    Capture(setup,target==SetupBrowser.Chrome?"install":"install-"+name);
-                    setup.Controls.OfType<ActionButton>().Single(b=>b.Text=="Install and open "+target).PerformClick();
-                    Require(!picker.Enabled,"Selection locked while installing");
+                    // Let the native browser selector finish its first paint.
                     ready.Start();
                 });
                 ready.Tick+=(_,_)=>{
+                    if(picker.Enabled && picker.Visible){
+                        picker.Refresh();
+                        Capture(setup,target==SetupBrowser.Chrome?"install":"install-"+name);
+                        setup.Controls.OfType<ActionButton>().Single(b=>b.Text=="Install and open "+target).PerformClick();
+                        Require(!picker.Enabled,"Selection locked while installing");
+                        return;
+                    }
                     if(!setup.Installed)return;
                     ready.Stop();
                     Require(installed==target && opened==target && !picker.Visible,"Selected browser only");
@@ -215,6 +221,14 @@ sealed partial class Window
             view.list.SetSelected(0,true);
             items[2].State="Failed";
             Require(view.list.DetailsTarget(items[0])==items[2],"Batch details show a failed item before a healthy one");
+            Require(view.list.FolderTargets(items[0]).SequenceEqual([items[0]]),"A game batch has one folder");
+            var originalRoots=items.Select(t=>t.DownloadRoot).ToArray();
+            for(int i=0;i<4;i++){
+                items[i].SharedMediaFolder=true;
+                items[i].DownloadRoot=Path.Combine(path,i%2==0?"Music":"Videos");
+            }
+            Require(view.list.FolderTargets(items[0]).SequenceEqual(items.Take(2)),"A mixed playlist offers both folders once");
+            for(int i=0;i<4;i++){items[i].SharedMediaFolder=false;items[i].DownloadRoot=originalRoots[i];}
             items[2].State="Paused";
             Require(view.list.SelectedFiles().SequenceEqual(items.Take(4)),"The selected batch includes every child exactly once");
             view.list.Pointer(0x201,21*view.DeviceDpi/96,view.list.ItemHeight/2);

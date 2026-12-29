@@ -27,13 +27,20 @@ function speed(n){
 }
 
 export function transferProblem(item){
-  const key=managerIssueKey(item.issueCode);
+  let key=managerIssueKey(item.issueCode);
   const raw=typeof item.issue==="string"?item.issue.trim():"";
+  if(key==="managerHost"){
+    if(/^HTTP (401|403)\b/.test(raw))key="hostSession";
+    else if(/^HTTP (404|410)\b/.test(raw))key="hostUnavailable";
+    else if(raw.startsWith("The host sent a web page"))key="hostHTML";
+    else if(raw.startsWith("The host sent a different part") || /^HTTP 416\b/.test(raw))key="hostRange";
+  }
   const reason=key?t(key):raw && !/(?:https?:\/\/|magnet:\?)/i.test(raw)?raw.slice(0,180):
     item.state==="Failed" || item.failed?t("managerInspect"):"";
   const status=key && (item.issueCode==="Schedule"?raw.match(/\b(?:[01]\d|2[0-3]):[0-5]\d\b/)?.[0]:
     raw.match(/^HTTP [45]\d\d\b/i)?.[0]);
-  const detail=[status,reason].filter(Boolean).join(" ");
+  const provider=["FuckingFast","DataNodes","Fetchio"].includes(item.issueHost)?item.issueHost:"";
+  const detail=[reason && provider,status,reason].filter(Boolean).join(" ");
   const index=item.issueIndex;
   const named=detail && item.count>1 && Number.isInteger(index) && index>0 && index<=item.count;
   return [item.failed && item.count>1?t("managerFailedCount",item.failed,item.count):"",

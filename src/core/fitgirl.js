@@ -33,6 +33,7 @@ export function packGroups(items){
 
 export function packName(name){
   return name.replace(/(?:[._ -]part[._ -]?\d+)?\.(?:rar|zip|7z|bin|iso|dat|\d{3,5})$/i,"")
+    .replace(/[-_. ]+fitgirl-repacks\.site[-_. ]*$/i,"")
     .replace(/^fg[-_. ]+/i,"").replace(/^(?:optional|selective)[-_. ]+/i,"")
     .replace(/[-_. ]+/g," ").trim() || name;
 }

@@ -1,18 +1,20 @@
-# <img src="assets/mark.svg" width="46" height="46" alt="" align="absmiddle"> Korvi 1.3
+# <img src="assets/mark.svg" width="46" height="46" alt="" align="absmiddle"> Korvi 1.3.1
 
 **Download files, organize multipart transfers and save media on Windows.** Send a game page from Chrome, Opera, Brave, Firefox or Zen to Korvi Manager or JDownloader 2. [Choose MP4 or MP3 directly on a compatible player](#download-from-a-player), or import links, torrents and playlists in Manager. The extension supports English, French and Arabic.
 
-**[Download the Windows installer · x64](https://github.com/MIMOMODE/korvi/releases/download/v1.3/Korvi-Manager-v1.3-setup.exe)** · [Release notes and verification](https://github.com/MIMOMODE/korvi/releases/tag/v1.3) · [User guide](docs/GUIDE.md) · [Français](docs/GESTIONNAIRE-FR.md) · [العربية](docs/README.txt)
+**[Download the Windows installer · x64](https://github.com/MIMOMODE/korvi/releases/download/v1.3.1/Korvi-Manager-v1.3.1-setup.exe)** · [Release notes and verification](https://github.com/MIMOMODE/korvi/releases/tag/v1.3.1) · [User guide](docs/GUIDE.md) · [Français](docs/GESTIONNAIRE-FR.md) · [العربية](docs/README.txt)
 
-**Already using 1.3?** [Download the updated installer](#install-korvi-on-windows) for the FitGirl file picker, FileKeeper fix and on-page media buttons. Pause your transfers, exit Manager from the tray, run setup and reload the extension. The updater skips builds with the same version number.
+**Upgrading from 1.3?** [Run the 1.3.1 installer](#install-korvi-on-windows) to update both the extension and Manager. Pause active transfers, exit Manager from the tray, run setup and reload the extension. Keep the original folders and partial files in place.
 
 ![Korvi Manager showing a collapsed batch alongside a single download](docs/manager.png)
 
-## What you can do in 1.3
+## What you can do in 1.3.1
 
 | To… | Start here |
 | --- | --- |
 | Choose a game, language, DLC or optional pack | [Select files before checking links](#choose-fitgirl-files). |
+| Use DataNodes without switching hosts | [Paste full file pages](#send-a-datanodes-batch) into the extension and start one batch. |
+| Inspect a running download | Expand a group and select [**… → Connections**](docs/GUIDE.md#inspect-active-connections) beside a file. |
 | Send a FitGirl, DODI or Online-Fix page | [Send a page to the manager](#send-a-page-to-the-manager). |
 | Import up to 3,000 HTTPS links | [Paste a list or open a TXT file](#import-a-list-of-links) in Manager with **Ctrl+I**. |
 | Choose which downloads go to Manager | [Enable browser tools](#choose-what-the-browser-sends) for the sites you select. |
@@ -20,7 +22,7 @@
 | Save unprotected video or extract an audio track | [Choose a source and track](#save-a-video-or-export-audio) with **Ctrl+M**. |
 | Find a missing volume or explain an error | Expand the group, then open **… → Details → Diagnostics**. Preview the report before copying it. |
 
-Windows alerts group failures by batch. Korvi retries temporary HTTPS failures and respects server delays. See the [release notes](docs/RELEASE-1.3.md) and [test coverage](docs/TESTING.md).
+Windows alerts group failures by batch. Korvi retries temporary HTTPS failures and respects server delays. See the [release notes](docs/RELEASE-1.3.1.md) and [test coverage](docs/TESTING.md).
 
 > [!IMPORTANT]
 > Use only content you have permission to download. **Auto-start torrents** is on by default for eligible DODI and Online-Fix articles with Korvi Manager. Peers can see your IP address and receive data. Turn it off in the extension’s **Settings** before adding pages if you want to review first.
@@ -29,14 +31,14 @@ Windows alerts group failures by batch. Korvi retries temporary HTTPS failures a
 
 ## Install Korvi on Windows
 
-**[Download Korvi for Windows x64](https://github.com/MIMOMODE/korvi/releases/download/v1.3/Korvi-Manager-v1.3-setup.exe)**. The single EXE includes Korvi Manager and the browser extension. Stay online for setup. The media tools need about 181 MB of downloads and at least 400 MiB free on your Windows drive.
+**[Download Korvi for Windows x64](https://github.com/MIMOMODE/korvi/releases/download/v1.3.1/Korvi-Manager-v1.3.1-setup.exe)**. The single EXE includes Korvi Manager and the browser extension. Stay online for setup. The media tools need about 181 MB of downloads and at least 400 MiB free on your Windows drive.
 
 1. If you’re updating, finish or pause your transfers and exit Manager from the tray. Keep your download folders, partial files and `%LOCALAPPDATA%\Korvi` in place to preserve your queue and settings.
-2. [Verify the installer](docs/GUIDE.md#verify-a-download) and run it. Choose **Chrome**, **Opera**, **Firefox**, **Brave** or **Zen** in the **Browser** dropdown and click **Install and open**.
+2. [Verify the installer](docs/GUIDE.md#verify-a-download) and run it. Select your **Browser**. To change where new downloads go, click **Choose** beside **Folder for new downloads**. Click **Install and open**.
 3. Wait for **Manager and media tools ready**. Korvi [downloads, verifies and configures](docs/GUIDE.md#automatic-media-setup) FFmpeg, FFprobe, yt-dlp and its own copy of Node.js for your Windows account. You don’t need to select any tools.
 4. If Korvi is already loaded from the same folder, click **Reload** on the extension card. Otherwise, click **Copy path** in setup and follow the table for your browser. Disable any older copy loaded from another folder.
 
-| Choose your browser | Wait for the media tools |
+| Choose your browser and download folder | Wait for the media tools |
 | --- | --- |
 | ![Browser dropdown in Korvi Setup](docs/setup.png) | ![Setup downloading FFmpeg and FFprobe for Chrome](docs/setup-media-progress.png) |
 
@@ -124,6 +126,14 @@ In the desktop app, click **Add download**. Enter the following values and confi
 
 Look for **Complete**. Click the folder icon on the row to find `Getting started\sample.pdf`. The tested file was **13,264 bytes**. If the source changes, confirm its new digest with the publisher before trusting it.
 
+## Send a DataNodes batch
+
+1. Select **Korvi Manager** in the extension settings. Paste one DataNodes page per line in **Extraction**. Each link should include the filename, as in `https://datanodes.to/example1234/Sample.zip`.
+2. Click **Extract links**, review the checked files and choose **Start in Korvi Manager**. Pasted lists use **DataNodes only**. This mode keeps FileKeeper and other mirrors out of the batch.
+3. Leave the DataNodes tab open. Complete any site check and review Chrome’s multiple-download prompt if it appears. Korvi checks each page in turn and pauses matching browser transfers before sending the whole selection to Manager.
+
+Start with a small batch. There is a [15-minute window for link collection](docs/GUIDE.md#datanodes-only). In Manager, check that the received byte count increases. A link count alone does not confirm that the server is sending data.
+
 ## Choose FitGirl files
 
 Click **Download with Korvi** on a FitGirl page or paste the address into **Extract**. If the page lists separate packs, Korvi shows **Choose files** before it checks the hosts.
@@ -193,10 +203,10 @@ The screenshots use fictional examples. Compare the [local transfer and media me
 | The file counter is moving but Manager is empty | Keep the browser open. FileKeeper can require a countdown per file. Direct mode sends the batch once all selected links are ready. |
 | JDownloader accepted a package but shows no progress | Check **LinkGrabber** and **Downloads**. Local acceptance only confirms receipt. Connect MyJDownloader to track actual transfers. |
 | A completed archive has no extracted folder | Check **Attention**, free space, the extraction settings and Gaming mode. If a file is missing, check **Windows Security → Protection history**. |
-| The updater shows no new version | Use the [1.3 installer](https://github.com/MIMOMODE/korvi/releases/tag/v1.3) for this upgrade. It updates both components. Exit Manager from the tray first, then reload the extension. |
+| The updater shows no new version | Use the [1.3.1 installer](https://github.com/MIMOMODE/korvi/releases/tag/v1.3.1) for this upgrade. It updates both components. Exit Manager from the tray first, then reload the extension. |
 
 ## More resources
 
-[Full guide and privacy details](docs/GUIDE.md) · [Release notes](docs/RELEASE-1.3.md) · [Changelog](CHANGELOG.md) · [Test results](docs/TESTING.md) · [Build from source](docs/GUIDE.md#development) · [Signing and publishing](docs/RELEASING.md)
+[Full guide and privacy details](docs/GUIDE.md) · [Release notes](docs/RELEASE-1.3.1.md) · [Changelog](CHANGELOG.md) · [Test results](docs/TESTING.md) · [Build from source](docs/GUIDE.md#development) · [Signing and publishing](docs/RELEASING.md)
 
 If you [report an issue](https://github.com/MIMOMODE/korvi/issues), include the version, browser, manager, steps and error text. Redact personal paths, login details, paste keys and signed download URLs.

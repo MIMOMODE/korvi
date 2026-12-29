@@ -8,6 +8,15 @@ static class FileCategories
 {
     public static readonly string[] All=["General","Archives","Audio","Video","Images","Documents"];
     public static bool Known(string value)=>All.Contains(value);
+    public static bool IsMedia(string category)=>category is "Audio" or "Video";
+    public static bool SharedMedia(string category,IEnumerable<string> names)=>
+        (category=="General" || IsMedia(category)) &&
+        names.All(name=>category=="General"?IsMedia(For(name)):For(name)==category);
+    public static string DefaultFolder(string root,string category)=>category switch{
+        "Audio"=>Path.Combine(root,"Music"),
+        "Video"=>Path.Combine(root,"Videos"),
+        _=>root
+    };
     public static string For(string name)=>Path.GetExtension(name).ToLowerInvariant() switch{
         ".rar" or ".7z" or ".zip" or ".tar" or ".gz" or ".bz2" or ".xz" or ".zst" or ".iso"=>"Archives",
         ".mp3" or ".flac" or ".ogg" or ".wav" or ".m4a" or ".opus" or ".aac" or ".mka"=>"Audio",
@@ -117,7 +126,7 @@ sealed partial class Manager
                 // that can turn a different file into an apparent success.
                 var prior=state.Items.FirstOrDefault(t=>t.Batch==request.Batch);
                 if(prior!=null ? !prior.Sources.Contains(request.Source) || prior.MediaSourceKind!=export?.Kind || prior.MediaFileFormat!=export?.Format ||
-                        (name!=null && !stream && name!=prior.Name) ||
+                        (name!=null && !stream && name!=(prior.RequestedName??prior.Name)) ||
                         (prior.ExpectedFile!=null && request.Size is >0 && request.Size!=prior.ExpectedFile.Length)
                     : (tickets.GetValueOrDefault(request.Batch)?.Input??reviews.GetValueOrDefault(request.Batch))!=request)
                     throw new InvalidDataException("Duplicate capture");
@@ -213,6 +222,9 @@ sealed partial class Manager
         }
     }
 
+    internal string CategoryFolder(string category)=>Settings.CategoryFolders.GetValueOrDefault(category)
+        ??FileCategories.DefaultFolder(Downloads,category);
+
     // UI and capture paths supply a category key, never a destination path from a browser.
     internal void AddLinks(string batch,string title,Input[] files,string category,bool captured=false,
         StreamChoice? choice=null,PreparedFile? prepared=null,MediaExport? export=null){
@@ -240,10 +252,27 @@ sealed partial class Manager
                 throw new InvalidDataException("Duplicate capture");
             if(state.Items.Count+added.Length>8000)throw new InvalidDataException("Remove completed transfers first");
             if(Closing)throw new InvalidOperationException("Closing");
-            var location=Settings.CategoryFolders.GetValueOrDefault(category)??Settings.DownloadRoot;
-            if(prepared!=null)DownloadFolders.EnsureRoot(location??DefaultDownloads,true);
-            var folder=ReserveFolder(added[0],location??DefaultDownloads);
-            foreach(var t in added){t.DownloadRoot=location;t.FolderName=folder;}
+            if(FileCategories.SharedMedia(category,added.Select(t=>t.Name))){
+                // A pasted list can mix audio and video. Reserve names per
+                // physical destination, including when both categories share one.
+                foreach(var group in added.GroupBy(t=>CategoryFolder(FileCategories.For(t.Name)),StringComparer.OrdinalIgnoreCase)){
+                    var destination=DownloadFolders.Normalize(group.Key);
+                    DownloadFolders.EnsureRoot(destination,prepared!=null);
+                    var reserved=state.Items.Where(t=>StringComparer.OrdinalIgnoreCase.Equals(Folder(t),destination))
+                        .Select(t=>t.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+                    foreach(var t in group){
+                        t.DownloadRoot=destination;
+                        t.SharedMediaFolder=true;
+                        var name=DownloadFolders.MediaName(destination,t.Name,reserved);
+                        if(name!=t.Name){t.RequestedName=t.Name;t.Name=name;}
+                    }
+                }
+            }else{
+                var location=Settings.CategoryFolders.GetValueOrDefault(category)??Settings.DownloadRoot;
+                if(prepared!=null)DownloadFolders.EnsureRoot(location??DefaultDownloads,true);
+                var folder=ReserveFolder(added[0],location??DefaultDownloads);
+                foreach(var t in added){t.DownloadRoot=location;t.FolderName=folder;}
+            }
             Append(added);
             if(prepared!=null)_=ExpireResponse(prepared);
         }

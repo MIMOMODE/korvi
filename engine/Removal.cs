@@ -101,7 +101,9 @@ sealed partial class Manager
             DeleteTorrent(job,folder,exists);
         }else if(exists){
             var output=Path.Combine(folder,job.Name);
-            if(job.Hash!=null && Present(output)){
+            // The staging hash can be ready before the final move. If another
+            // writer won that name, an unfinished transfer owns only its staging.
+            if(job.Hash!=null && (!job.SharedMediaFolder || job.State=="Complete") && Present(output)){
                 if(!await HttpTransfers.VerifyFile(output,job.Hash,default))
                     throw new IOException("A completed file changed on disk. It was kept.");
                 DeleteFile(output);
@@ -115,9 +117,10 @@ sealed partial class Manager
                 DeleteFile(prefix+suffix);
         }
         // Keep the folder available if a sibling can still open a file in it.
-        if(exists){
+        if(exists && !job.SharedMediaFolder){
             lock(gate){
-                if(state.Items.Any(t=>t.Batch==job.Batch && !t.Removing))return;
+                if(state.Items.Any(t=>t!=job && (!t.Removing || t.SharedMediaFolder) &&
+                    StringComparer.OrdinalIgnoreCase.Equals(Folder(t),folder)))return;
             }
             DropEmpty(folder);
         }

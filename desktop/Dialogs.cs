@@ -26,9 +26,14 @@ sealed partial class Window
     async void Execute(Transfer item,string command){
         try{
             switch(command){
-                case "folder":OpenFolder(manager.Folder(item));return;
+                case "folder":
+                    if(list.FolderTargets(item).Length>1)ShowActions(item,foldersOnly:true);
+                    else OpenFolder(manager.Folder(item));
+                    return;
+                case "mediaFolder":OpenFolder(manager.Folder(item));return;
                 case "audio":OpenAudio(Path.Combine(manager.Folder(item),item.Name));return;
                 case "details":Details(list.DetailsTarget(item));return;
+                case "connections":ShowConnections(this,list.ConnectionTarget(item));return;
                 case "review":Review(item);return;
                 case "menu":ShowActions(item);return;
             }
@@ -45,22 +50,29 @@ sealed partial class Window
             Pump();
         }catch(Exception ex){MessageBox.Show(this,ErrorAdvice.Explain(ex),"Korvi Manager",MessageBoxButtons.OK,MessageBoxIcon.Warning);}
     }
-    void ShowActions(Transfer item){
+    void ShowActions(Transfer item,bool foldersOnly=false){
         while(menu.Items.Count>0){var last=menu.Items[0];menu.Items.RemoveAt(0);last.Dispose();}
         menu.ShowImageMargin=false;menu.Font=Face(Px(14));
         menu.BackColor=Raised;menu.ForeColor=Paper;
         menu.Renderer=new DarkMenu();
         var selection=list.SelectedFiles();
         if(!selection.Contains(item))selection=[item];
-        void Option(string name,string command,bool group=false){
+        void Option(string name,string command,bool group=false,Transfer? target=null){
             var many=selection.Count(t=>Allowed(t,command));
             if((group?many==0:!Allowed(item,command)))return;
             var title=group && selection.Length>1?name+" ("+many+")":name;
-            var entry=menu.Items.Add(title,null,(_,_)=>Execute(item,command));
+            var entry=menu.Items.Add(title,null,(_,_)=>Execute(target??item,command));
             entry.Padding=new Padding(10,6,14,6);
         }
+        var folders=list.FolderTargets(item);
+        if(folders.Length>1){
+            foreach(var file in folders)
+                Option("Open "+FileCategories.For(file.Name).ToLowerInvariant()+" folder","mediaFolder",target:file);
+            if(foldersOnly){menu.Show(Cursor.Position);return;}
+        }else Option("Open folder","folder");
         if(manager.Settings.ExtractOnlineFix)Option("Retry extraction","extract");
-        Option("Review torrent","review");Option("Open folder","folder");Option("Details","details");
+        Option("Review torrent","review");Option("Details","details");
+        Option("Connections","connections");
         if(item.State=="Complete" && !item.Torrent && FileCategories.For(item.Name) is "Audio" or "Video")
             Option("Extract audio…","audio");
         menu.Items.Add(new ToolStripSeparator());
@@ -233,7 +245,9 @@ sealed partial class Window
             bool torrent=magnet || TorrentName(candidate) || TorrentName(file.Text.Trim());
             file.PlaceholderText=magnet?"Magnet.torrent":HasFileName(candidate)?candidate:
                 raw.Length==0?"Use the name in the link":"Enter the original name and extension";
-            game.PlaceholderText=magnet?"Use the magnet title when available":"Use the file name";
+            var category=FileCategories.For(file.Text.Trim().Length>0?file.Text.Trim():candidate);
+            game.PlaceholderText=magnet?"Use the magnet title when available":
+                !torrent && FileCategories.IsMedia(category)?manager.CategoryFolder(category):"Use the file name";
             sha.PlaceholderText=torrent?"Optional SHA-256 of the .torrent file":"Optional checksum";
             hint.Text=Path.GetExtension(candidate).ToLowerInvariant() is ".m3u8" or ".mpd"?
                 "This is a playlist. Choose Add download to inspect available qualities and tracks.":magnet
@@ -261,7 +275,11 @@ sealed partial class Window
                 }
                 var input=ManualInput(link.Text,file.Text,game.Text,sha.Text,out field);
                 ready=true;
-                manager.Add(Guid.NewGuid().ToString(),input.Title,[input.File]);
+                var category=FileCategories.For(input.File.Name);
+                var batch=Guid.NewGuid().ToString();
+                if(!input.File.Torrent && string.IsNullOrWhiteSpace(game.Text) && FileCategories.IsMedia(category))
+                    manager.AddLinks(batch,input.Title,[input.File],category);
+                else manager.Add(batch,input.Title,[input.File]);
                 f.DialogResult=DialogResult.OK;
             }catch(Exception ex){
                 problem.Text=ex is EntryException?ex.Message:ErrorAdvice.Explain(ex);
@@ -295,7 +313,8 @@ sealed partial class Window
             manager.ImportTorrent(picker.FileName);
             return true;
         }catch(Exception ex){
-            MessageBox.Show(owner,ErrorAdvice.Explain(ex)+"\n\nFor a magnet link, use Add download.",
+            string tip=ErrorAdvice.Code(ex)=="InvalidTorrent"?"\n\nFor a magnet link, use Add download.":"";
+            MessageBox.Show(owner,ErrorAdvice.Explain(ex)+tip,
                 "Could not open torrent",MessageBoxButtons.OK,MessageBoxIcon.Warning);
             return false;
         }
@@ -308,9 +327,10 @@ sealed partial class Window
                 Format.Bytes(t.Bytes)+" / "+Format.Bytes(t.Size)+"     "+t.Streams+" connections",
                 manager.Folder(t),"",t.TorrentSummary?.Replace("\n",Environment.NewLine)??t.Hash??""])};
         Place(text,26,70,548,250);f.Controls.Add(text);
-        Choice(f,"Open folder","folder",24,197,DialogResult.Yes);
-        Choice(f,"Diagnostics","info",231,156,DialogResult.None).Click+=(_,_)=>ShowDiagnostics(f,t);
-        f.AcceptButton=Choice(f,"Done","",458,118,DialogResult.OK,true);
+        Choice(f,"Open folder","folder",24,142,DialogResult.Yes);
+        Choice(f,"Connections","links",175,151,DialogResult.None).Click+=(_,_)=>ShowConnections(f,t);
+        Choice(f,"Diagnostics","info",335,140,DialogResult.None).Click+=(_,_)=>ShowDiagnostics(f,t);
+        f.AcceptButton=Choice(f,"Done","",484,92,DialogResult.OK,true);
         if(f.ShowDialog(this)==DialogResult.Yes)OpenFolder(manager.Folder(t));
     }
     void Review(Transfer t){
@@ -340,6 +360,12 @@ sealed partial class Window
 // child still opens its own details, including when the header is expanded.
 sealed partial class TransferList
 {
+    internal Transfer[] FolderTargets(Transfer item){
+        if(!item.SharedMediaFolder || SelectedItems.Contains(item))return [item];
+        var batch=SelectedItems.OfType<Bundle>().FirstOrDefault(b=>b.First==item);
+        return batch?.Files.DistinctBy(file=>file.DownloadRoot,StringComparer.OrdinalIgnoreCase).ToArray()??[item];
+    }
+
     internal Transfer DetailsTarget(Transfer item){
         if(SelectedItems.Contains(item))return item;
         var batch=SelectedItems.OfType<Bundle>().FirstOrDefault(b=>b.First==item);

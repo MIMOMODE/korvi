@@ -49,6 +49,7 @@ sealed partial class HttpTransfers : IDisposable
                     var socket=new Socket(ip.AddressFamily,SocketType.Stream,ProtocolType.Tcp){NoDelay=true};
                     try {
                         await socket.ConnectAsync(ip,ctx.DnsEndPoint.Port,ct);
+                        ConnectionInfo.Connected(ctx.InitialRequestMessage,ip,ctx.DnsEndPoint.Port);
                         return new NetworkStream(socket,true);
                     } catch(SocketException){socket.Dispose();}
                       catch {socket.Dispose();throw;}
@@ -56,7 +57,7 @@ sealed partial class HttpTransfers : IDisposable
                 throw new HttpRequestException("No public endpoint");
             }
         })){Timeout=Timeout.InfiniteTimeSpan};
-        client.DefaultRequestHeaders.UserAgent.ParseAdd($"Korvi/{typeof(HttpTransfers).Assembly.GetName().Version!.ToString(2)}");
+        client.DefaultRequestHeaders.UserAgent.ParseAdd($"Korvi/{typeof(HttpTransfers).Assembly.GetName().Version!.ToString(3)}");
     }
     public void Dispose()=>client.Dispose();
 
@@ -133,12 +134,33 @@ sealed partial class HttpTransfers : IDisposable
     static int Parts(long size,int maxStreams)=>
         maxStreams==1 || size<=FirstBlock ? 1 : (int)Math.Clamp(size/FirstBlock,2,maxStreams);
 
-    public Task Fetch(Transfer item,string dir,int streams,CancellationToken ct,bool fullSpeed=false)=>
-        FetchSource(item,dir,streams,ct,fullSpeed,false);
+    // DataNodes serves some verified downloads through a rate-limited
+    // tunnel. A browser-style GET is sufficient to start one of these.
+    internal static bool DataNodesTunnel(Uri source)=>
+        source.Scheme=="https" && source.IsDefaultPort && source.UserInfo=="" && source.Fragment=="" &&
+        Regex.IsMatch(source.Host,@"^tunnel[0-9]{1,4}\.dlproxy\.uk\z") &&
+        Regex.IsMatch(source.AbsolutePath,@"^/download/[a-zA-Z0-9_-]{32,4096}={0,2}\z") &&
+        Regex.IsMatch(source.Query,@"^\?sig=[a-zA-Z0-9_-]{16,256}={0,2}\z");
+
+    // Some archive servers reject a byte range or return different boundaries
+    // after the first request. A fresh ordinary GET must never append to a range.
+    static bool RangeRefused(Exception error)=>error is
+        InvalidDataException{Message:"Host returned an inconsistent byte range"} or
+        HttpRequestException{StatusCode:HttpStatusCode.RequestedRangeNotSatisfiable or
+            HttpStatusCode.BadRequest or HttpStatusCode.MethodNotAllowed or HttpStatusCode.NotImplemented};
+    public async Task Fetch(Transfer item,string dir,int streams,CancellationToken ct,bool fullSpeed=false){
+        try{
+            await FetchSource(item,dir,streams,ct,fullSpeed,false);
+        }catch(Exception error) when(!ct.IsCancellationRequested && RangeRefused(error) &&
+            !item.Captured && item.ExpectedFile==null && (item.Page!=null || item.FileKeeper!=null || item.DataNodes!=null)){
+            ct.ThrowIfCancellationRequested();
+            await FetchSource(item,dir,1,ct,false,false,plain:true);
+        }
+    }
 
     // Media conversion keeps the source in its private staging directory.
     // Its checksum and the user's final output checksum are different.
-    async Task<string> FetchSource(Transfer item,string dir,int streams,CancellationToken ct,bool fullSpeed,bool forExport){
+    async Task<string> FetchSource(Transfer item,string dir,int streams,CancellationToken ct,bool fullSpeed,bool forExport,bool plain=false){
         var source=Guard.Web(item.Sources[item.ActiveSource]);
         var output=Path.Combine(dir,forExport?"source.bin":item.Name);
         var expectedHash=forExport?null:item.Sha256;
@@ -150,11 +172,17 @@ sealed partial class HttpTransfers : IDisposable
             return item.Hash;
         }
         item.State="Connecting";
-        bool checkSaved=item.PartCount is >=1 and <=16 && item.Size>0 && item.Validator!=null;
+        bool checkSaved=!plain && item.PartCount is >=1 and <=16 && item.Size>0 && item.Validator!=null;
+        if(!forExport && !item.Captured && item.ExpectedFile==null && DataNodesTunnel(source)){
+            // Preserve saved boundaries and the normal validator checks for
+            // a resume. Never open a fan-out of parallel requests here.
+            streams=1;
+            if(!checkSaved)plain=true;
+        }
         long? requestedEnd=checkSaved ? 0 : streams==1 ? null : FirstBlock-1;
         using var prepared=Interlocked.Exchange(ref item.Prepared,null);
         var initial=prepared?.Claim(requestedEnd);
-        using var first=initial??await Get(source,0,requestedEnd,ct,allowRedirects:item.ExpectedFile==null);
+        using var first=initial??await Get(source,plain?null:0,requestedEnd,ct,allowRedirects:item.ExpectedFile==null);
         bool ranges=first.StatusCode==HttpStatusCode.PartialContent;
         long total=(ranges?first.Content.Headers.ContentRange?.Length:first.Content.Headers.ContentLength) ?? 0;
         if(ranges) CheckRange(first,0,Math.Min(total-1,requestedEnd??long.MaxValue),null);
@@ -225,6 +253,7 @@ sealed partial class HttpTransfers : IDisposable
                     CheckRange(res,offset,end-1,total);
                     if(tag!=null && tag!=Tag(res)) throw new InvalidDataException("The remote file changed");
                 }
+                using var connection=new ConnectionInfo(item,res,source);
                 Stream body;
                 try{body=await res.Content.ReadAsStreamAsync(token);}
                 catch(IOException e){throw new HttpRequestException("Cannot open response stream",e);}
@@ -268,6 +297,7 @@ sealed partial class HttpTransfers : IDisposable
                         }else await file!.WriteAsync(buffer.AsMemory(0,pending),token);
                         offset+=pending;
                         item.AddBytes(pending);
+                        connection.Received(pending);
                         pending=0;
                     }
                     if(total>0 && offset!=end)throw new HttpRequestException("Incomplete response");

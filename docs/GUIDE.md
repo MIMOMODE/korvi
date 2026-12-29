@@ -1,10 +1,10 @@
-# Korvi 1.3 user guide
+# Korvi 1.3.1 user guide
 
-[Quick start and example](../README.md) · [Français](GESTIONNAIRE-FR.md) · [العربية](README.txt) · [Release notes](RELEASE-1.3.md) · [GitHub release](https://github.com/MIMOMODE/korvi/releases/tag/v1.3)
+[Quick start and example](../README.md) · [Français](GESTIONNAIRE-FR.md) · [العربية](README.txt) · [Release notes](RELEASE-1.3.1.md) · [GitHub release](https://github.com/MIMOMODE/korvi/releases/tag/v1.3.1)
 
-The [Windows x64 installer](https://github.com/MIMOMODE/korvi/releases/download/v1.3/Korvi-Manager-v1.3-setup.exe) includes Korvi Manager and the browser extension. [Install both](#install-the-windows-suite) to send downloads from your browser. If you use FitGirl, DODI or Online-Fix, keep your usual game settings and choice of [JDownloader](#jdownloader-and-recovery) or Korvi Manager. The optional browser tools use Korvi Manager directly.
+The [Windows x64 installer](https://github.com/MIMOMODE/korvi/releases/download/v1.3.1/Korvi-Manager-v1.3.1-setup.exe) includes Korvi Manager and the browser extension. [Install both](#install-the-windows-suite) to send downloads from your browser. If you use FitGirl, DODI or Online-Fix, keep your usual game settings and choice of [JDownloader](#jdownloader-and-recovery) or Korvi Manager. The optional browser tools use Korvi Manager directly.
 
-**Already using 1.3?** [Download the updated 1.3 installer and reload Korvi](#updates) to get the [file picker](#choose-files-and-extract), FileKeeper fix and [MP4 and MP3 buttons](#download-from-a-player). The update checker skips releases with the same version number.
+**Upgrading from 1.3?** [Update both components](#updates) to use DataNodes batches, choose the destination during setup and inspect HTTPS connections.
 
 | I want to… | Go to |
 | --- | --- |
@@ -26,12 +26,12 @@ The [Windows x64 installer](https://github.com/MIMOMODE/korvi/releases/download/
 
 ## Verify a download
 
-On the [Korvi 1.3 release page](https://github.com/MIMOMODE/korvi/releases/tag/v1.3), download **Korvi-Manager-v1.3-setup.exe**. You can ignore GitHub’s source archives. The [1.3 release notes](RELEASE-1.3.md) give the installer’s SHA-256 and project signature.
+On the [Korvi 1.3.1 release page](https://github.com/MIMOMODE/korvi/releases/tag/v1.3.1), download **Korvi-Manager-v1.3.1-setup.exe**. You can ignore GitHub’s source archives. The [1.3.1 release notes](RELEASE-1.3.1.md) give the installer’s SHA-256 and project signature.
 
 Open PowerShell in your download folder. Run the following command and compare all 64 characters in the **Hash** column with the published SHA-256. Uppercase and lowercase are equivalent.
 
 ```powershell
-Get-FileHash -Algorithm SHA256 -LiteralPath ".\Korvi-Manager-v1.3-setup.exe"
+Get-FileHash -Algorithm SHA256 -LiteralPath ".\Korvi-Manager-v1.3.1-setup.exe"
 ```
 
 For an independent signature check, use Node.js 22.15+ and a trusted Korvi checkout with the project public key. From the checkout, run the following commands in PowerShell. Adjust the path if you saved the EXE outside Downloads. At the prompt, paste the Base64 project signature from the release notes.
@@ -41,15 +41,15 @@ $signature = Read-Host "Paste the Base64 project signature"
 node --input-type=module -e "import { readFile } from 'node:fs/promises'
 import { verifySignature } from './src/update/signature.js'
 await verifySignature(await readFile(process.argv[1]), Buffer.from(process.argv[2], 'base64'))
-console.log('Verified Korvi installer signature')" "$HOME\Downloads\Korvi-Manager-v1.3-setup.exe" $signature
+console.log('Verified Korvi installer signature')" "$HOME\Downloads\Korvi-Manager-v1.3.1-setup.exe" $signature
 ```
 
 The check reads the installer without running it. Look for **Verified Korvi installer signature**. If either check fails, stop and verify the download source. The signature covers the installer only.
 
 ## Install the Windows suite
 
-1. [Download the Windows x64 installer](https://github.com/MIMOMODE/korvi/releases/download/v1.3/Korvi-Manager-v1.3-setup.exe) and [verify it](#verify-a-download). Windows may show an unknown publisher because the EXE lacks Authenticode signing. If you are [upgrading](#updates), pause transfers and exit Korvi Manager from the tray first.
-2. Stay online for the [automatic media setup](#automatic-media-setup). The first run downloads about 181 MB and needs at least 400 MiB free on your Windows drive. Run **Korvi-Manager-v1.3-setup.exe**. Choose **Chrome**, **Opera**, **Firefox**, **Brave** or **Zen** from the **Browser** dropdown before clicking **Install and open**. Choose Opera for Opera GX.
+1. [Download the Windows x64 installer](https://github.com/MIMOMODE/korvi/releases/download/v1.3.1/Korvi-Manager-v1.3.1-setup.exe) and [verify it](#verify-a-download). Windows may show an unknown publisher because the EXE lacks Authenticode signing. If you are [upgrading](#updates), pause transfers and exit Korvi Manager from the tray first.
+2. Stay online for the [automatic media setup](#automatic-media-setup). The first run downloads about 181 MB and needs at least 400 MiB free on your Windows drive. Run **Korvi-Manager-v1.3.1-setup.exe**. Select your **Browser**. For Opera GX, choose **Opera**. To change your download location, click **Choose** beside **Folder for new downloads**. Click **Install and open**. Existing transfers keep their original paths.
 3. Wait for **Manager and media tools ready**, then click **Copy path**. Follow the instructions for your browser. If it already has Korvi loaded from the same folder, reload that entry and refresh your open tabs.
 
 | Browser | Page to open if needed | What to do |
@@ -108,7 +108,7 @@ For a single file, choose **Add download** (Ctrl+N) in Korvi Manager. For a batc
    ```
 
 2. For your own files, **Check headers** asks each server for names and sizes. Edit **File name** if needed. Correct flagged rows or select **Queue valid links only** to leave them out.
-3. Enter a **Folder name** and choose a **Category**. To change where future batches in this category go, choose **Set folders → Choose → Save folders**. **Reset** restores the default location. Existing downloads stay where they are.
+3. Choose a **Category** and enter a **Folder name**. For a media playlist, **Batch name** labels the group in your queue. Audio files go to **Music** and video files to **Videos**. Korvi adds a number when a filename is taken. Use **Set folders → Choose → Save folders** to customize the destinations. Existing downloads stay where they are.
 4. Check the number on the **Queue** button, then click it. Expand the batch in Manager to see each file.
 
 ![Link import with a repeated address and a missing file name](manager-links.png)
@@ -147,7 +147,7 @@ If setup cannot finish downloading the tools, check your connection and free spa
 Close Manager from the tray before replacing a running version. From the folder with the installer, run this PowerShell command. It preserves configured browsers and defaults to Chrome on a fresh installation.
 
 ```powershell
-$setup = Start-Process -FilePath .\Korvi-Manager-v1.3-setup.exe -ArgumentList '--install-silent' -WindowStyle Hidden -Wait -PassThru
+$setup = Start-Process -FilePath .\Korvi-Manager-v1.3.1-setup.exe -ArgumentList '--install-silent' -WindowStyle Hidden -Wait -PassThru
 $setup.ExitCode
 ```
 
@@ -269,10 +269,36 @@ After sending, the extension checks that the batch appears in Manager. **Send un
 - By default, files are in `%USERPROFILE%\Downloads\Korvi\<game title>`. Batches with the same title receive numbered suffixes. Older batches retain their original locations so partial files remain resumable. Cancel retains partial data for Retry. Remove drops a queue entry and leaves its files on disk. Balanced and older multipart transfers can need twice the file size during assembly. The Full speed direct path needs space for one copy plus a small checkpoint. Unpacking needs additional space.
 - The queue and settings persist under `%LOCALAPPDATA%\Korvi\data`. Windows DPAPI protects the stored queue, including signed URLs, for the current user. Downloaded files and cached torrent metadata are ordinary files. Enable **Start at Windows sign-in** in desktop Settings for automatic launch at Windows sign-in. Otherwise reopen the manager. A server must support ranges and provide a matching validator or expected hash for byte-level resume. Other transfers restart from zero.
 - **Automatic retries** apply to individual HTTPS files in Korvi Manager. After a timeout, dropped connection or temporary server error, Manager releases the download slot and retries up to six times. The usual waits are 3, 10, 30, 60, 120 and 300 seconds. Link renewal can change this timing, and a host can ask for a longer wait. Expand the batch to see the next retry time. Pause, cancel or remove the file to stop retries. A persistent failure, disk error or failed integrity check needs attention.
-- For an expired supported link, the extension attempts renewal and matched FileKeeper or DataNodes mirrors. Keep the browser running for link renewal. Direct transfers can continue independently. Some hosts require manual checks, and missing parts cannot be recreated.
+- A host may require a verified browser session even if you can open its links by hand. Enable **Find missing parts on FileKeeper, then DataNodes** before sending a batch. If the host rejects a part, Manager can try the matching FileKeeper volume after the host’s countdown. Keep the browser open for link renewal. Choose **… → Retry** on a failed batch to retry without downloading completed parts again.
+- For a missing volume, select **DataNodes → Korvi** and allow optional download access. Leave the tab open. Korvi waits for the free button to become available. Complete any check the site requests. If the button remains after the countdown, click it.
+- For 15 minutes Korvi watches only the last part opened this way. It pauses the matching browser transfer and imports its link. If you clicked **Start** in the file picker within the last 15 minutes, the unchanged selection goes to Manager once every selected part is ready. Otherwise click **Start** when ready.
+- If automatic import fails, pause the browser transfer and choose **Import DataNodes link** in Korvi. Avoid sending a file that the browser already finished.
 - SHA-256 is calculated on HTTP completion and checked when an expected digest is available. In **Add download** you can enter a digest from a trusted source. **Extract other archives** supports unencrypted ZIP, RAR and 7z archives after the batch completes. It writes to a separate `.contents` folder. Keep all volumes together. The manager never launches downloaded programs.
 
+### DataNodes only
+
+Select **Korvi Manager** under **Settings → Downloads**. In **Extraction**, paste full DataNodes file pages, one per line. Use distinct file IDs and filenames. For example, a two-volume list has this shape. The example addresses are placeholders.
+
+```text
+https://datanodes.to/example01/Sample.part01.rar
+https://datanodes.to/example02/Sample.part02.rar
+```
+
+Choose **Extract links**, check the files, then click **Start in Korvi Manager**. For pasted lists the extension selects **DataNodes only**. You can also select that mode for a batch when every checked item has a matching DataNodes page.
+
+Korvi uses one tab for the selected files, waits for the free controls and checks the filename. The browser may request download access for Korvi and separate permission for DataNodes to download multiple files. Respond to any verification shown by the host. A matching browser transfer normally pauses while Manager takes over. A very small file can finish in the browser first, in which case you may also have a browser copy.
+
+The selection goes to Manager when all its links are ready. The 15-minute window starts with the first page. Use smaller batches if the host imposes long waits. Close the tracked tab to stop collection. If collection stops, check the list before retrying. Neither the initial transfer nor link renewal uses FileKeeper in this mode.
+
+### Inspect active connections
+
+Expand a batch and choose **… → Connections** on a file. Check the server, HTTP response, byte range, bytes received and speed for each active HTTPS transfer. A reused connection may lack an IP address. The list clears when the transfer finishes. BitTorrent peer addresses stay private.
+
+![Two active connections serving different ranges of the same file](connections.png)
+
 ## DODI, Online-Fix and torrents
+
+If Manager blocks a torrent, check the filename and type in the warning or **Details**. A single script or shortcut can block the entire torrent. Choose a source without that file.
 
 With **Korvi Manager** selected, paste a new article, use its page button or add it to the queue. **Auto-start torrents** sends a single matching torrent or magnet to the manager automatically. Disable this setting to wait for **Start in Korvi Manager**. That button starts a matching torrent directly after the manager validates it. DODI prioritizes a single torrent file, then a magnet or a complete set of archives. Online-Fix reads the public torrent directory and ignores the separate repair directory. The selected torrent can still include a repair archive. When the article specifies a game version or build and there are versioned torrent files, the extension requires an exact match. The manager checks the torrent name, members and identity before starting the payload. Peers see your IP address and may receive data from you.
 
@@ -377,7 +403,7 @@ One extraction runs at a time. Close the popup freely and reopen it to check pro
 
 ## Updates
 
-Download **Korvi-Manager-v1.3-setup.exe** from the [1.3 release page](https://github.com/MIMOMODE/korvi/releases/tag/v1.3) to update Manager and the extension together. If you already have an earlier build of 1.3, download the EXE again even if **Check for updates** shows no newer version.
+Download **Korvi-Manager-v1.3.1-setup.exe** from the [1.3.1 release page](https://github.com/MIMOMODE/korvi/releases/tag/v1.3.1) to update Manager and the extension together. The update checker directs you to the Windows installer for this release.
 
 1. Finish or pause active transfers and exit Manager from the tray. Keep the original download folders, partial files and `%LOCALAPPDATA%\Korvi` in place.
 2. [Verify the installer](#verify-a-download), run it under the same Windows account and choose your browser.
@@ -401,7 +427,7 @@ Download **Korvi-Manager-v1.3-setup.exe** from the [1.3 release page](https://gi
 | Localhost | Contact JDownloader at `127.0.0.1:9666`. |
 | GitHub API and release assets | Check and download releases on request. |
 | Local storage and the approved directory | Save preferences, history, the update folder handle and a temporary update flag. |
-| Downloads, optional | Match a recent DataNodes download on request or a new torrent attachment for an opted-in host. The local torrent request includes a filename, size and timestamp. It excludes the download path and signed host URL. If you enable **Browser downloads**, Korvi can pause, resume or cancel matching browser downloads. |
+| Downloads, optional | **DataNodes → Korvi** watches for and pauses the requested volume to import its link. Torrent imports on supported hosts send a filename, size and timestamp to the local app. They exclude the download path and signed host URL. If you enable **Browser downloads**, Korvi can pause, resume or cancel matching browser downloads. |
 | Active tab and context menus | Show the optional HTTPS link action. Inspect the selected page on request or identify the current YouTube video when you open Korvi. |
 | Optional HTTPS sites | Match eligible browser downloads or display player buttons on authorized HTTPS sites. The player sends the selected source to Manager only after a click. A site can be used by more than one option. |
 

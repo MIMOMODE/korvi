@@ -1,5 +1,15 @@
 # Release history
 
+## 1.3.1 · DataNodes batches and download folders
+
+[Windows installer](https://github.com/MIMOMODE/korvi/releases/download/v1.3.1/Korvi-Manager-v1.3.1-setup.exe) · [Release notes and verification](docs/RELEASE-1.3.1.md) · [Test results](docs/TESTING.md#131-release-checks)
+
+- Paste full DataNodes file pages in the extension or select **DataNodes only** for compatible files. Korvi waits for the entire selection and keeps renewals on the same provider. Site checks and browser permissions still apply.
+- Support named archives on numbered DataNodes HTTPS servers using port 8443. Retry eligible downloads with a single request when the host rejects ranges. Report the failing host and explain the next step.
+- Choose the folder for new downloads during setup. Store audio and video together in their respective **Music** and **Videos** folders, with numbered filenames for collisions. Existing jobs retain their paths.
+- Open **… → Connections** on an active HTTPS transfer to inspect the server, response, requested range, speed and received bytes.
+- Explain blocked torrent entries in the local details dialog while keeping member names out of shared diagnostics.
+
 ## 1.3 · Browser downloads, media tools and batch recovery
 
 [Download Korvi 1.3](https://github.com/MIMOMODE/korvi/releases/tag/v1.3) · [Release notes and verification](docs/RELEASE-1.3.md) · [Illustrated guide in French](docs/GESTIONNAIRE-FR.md)

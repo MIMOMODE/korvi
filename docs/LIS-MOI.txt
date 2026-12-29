@@ -1,4 +1,4 @@
-Korvi 1.3  |  Windows x64
+Korvi 1.3.1  |  Windows x64
 
 AVANT DE COMMENCER
 
@@ -10,17 +10,22 @@ avant d’ajouter une fiche si tu veux la vérifier. Une empreinte correcte
 ne garantit pas la sécurité du fichier. Laisse les fichiers bloqués en
 quarantaine.
 
-Tu as déjà la version 1.3 ? Télécharge le nouvel installateur pour choisir
-tes packs FitGirl et profiter du correctif FileKeeper. Mets les transferts
-en pause, quitte Manager depuis la zone de notification et lance le fichier.
-Recharge Korvi dans ton navigateur et actualise les onglets ouverts.
-Le bouton de mise à jour ignore les versions portant le même numéro.
+Pour passer de la version 1.3 à la version 1.3.1, mets les transferts
+en pause et quitte Manager depuis la zone de notification. Lance le nouvel
+installateur, recharge Korvi dans ton navigateur et actualise les onglets.
+Garde tes anciens dossiers et les fichiers partiels à leur emplacement.
 
-Version 1.3 publiée et vérification du téléchargement
-https://github.com/MIMOMODE/korvi/releases/tag/v1.3
-https://github.com/MIMOMODE/korvi/blob/v1.3/docs/RELEASE-1.3.md
+Pour un lot DataNodes, colle un lien par ligne dans l’extension, au format
+https://datanodes.to/identifiant/nom.zip. Vérifie ta sélection et clique
+sur Démarrer dans Korvi Manager. Garde l’onglet ouvert et termine les
+contrôles demandés. Le mode DataNodes uniquement ne change pas d’hébergeur.
+Privilégie de petits lots car le suivi dure 15 minutes.
+
+Version 1.3.1 publiée et vérification du téléchargement
+https://github.com/MIMOMODE/korvi/releases/tag/v1.3.1
+https://github.com/MIMOMODE/korvi/blob/v1.3.1/docs/RELEASE-1.3.1.md
 Guide illustré en français
-https://github.com/MIMOMODE/korvi/blob/v1.3/docs/GESTIONNAIRE-FR.md
+https://github.com/MIMOMODE/korvi/blob/v1.3.1/docs/GESTIONNAIRE-FR.md
 
 AJOUTER DES LIENS ET DES MÉDIAS
 
@@ -90,11 +95,11 @@ INSTALLER OU METTRE À JOUR
 
 1. Télécharge l’installateur Windows. La première installation télécharge
    environ 181 Mo d’outils. Prévois 400 Mio libres sur le disque Windows.
-   https://github.com/MIMOMODE/korvi/releases/download/v1.3/Korvi-Manager-v1.3-setup.exe
+   https://github.com/MIMOMODE/korvi/releases/download/v1.3.1/Korvi-Manager-v1.3.1-setup.exe
    Pour ce fichier, suis les instructions de vérification de GitHub. Pour une
    mise à jour, mets tes transferts en pause et quitte Manager depuis la
    zone de notification. Garde AppData et les fichiers en cours en place.
-   Lance Korvi-Manager-v1.3-setup.exe.
+   Lance Korvi-Manager-v1.3.1-setup.exe.
 2. Dans « Browser », choisis Chrome, Opera, Firefox, Brave ou Zen. Pour
    Opera GX, choisis Opera. Clique sur « Install and open ». Attends la
    fin de l’installation, puis clique sur « Copy path ».
@@ -179,6 +184,15 @@ dans le dossier Téléchargements par défaut du profil Windows. La récupérati
 automatique reste active 15 minutes. Pour un autre dossier, utilise Open
 torrent dans le gestionnaire.
 Au rechargement, accepte les autorisations des hébergeurs et des redirections.
+
+Dans Korvi Setup, clique sur Choose à côté de Folder for new downloads.
+Les fichiers déjà dans la file gardent leur emplacement. Par défaut,
+les nouveaux fichiers audio vont dans Music et les vidéos dans Videos.
+Pour choisir d’autres dossiers, ouvre Import links > Set folders.
+
+Dans le menu … d’un fichier en cours de téléchargement, Connections
+affiche les connexions HTTPS actives. Si un torrent est bloqué, consulte
+le nom et le type du fichier en cause dans Manager.
 
 Le dossier par défaut est Téléchargements\Korvi. Dans Settings, clique
 sur Choose sous Download location, choisis un dossier accessible en

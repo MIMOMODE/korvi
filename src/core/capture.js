@@ -23,6 +23,7 @@ export function publicSource(value){
 
 function excludedSite(url){
   return !url || excluded.some(domain=>subdomain(url.hostname,domain)) ||
+    /^tunnel[0-9]{1,4}\.dlproxy\.uk$/.test(url.hostname) ||
     url.hostname==="github.com" && /^\/mimomode\/korvi(?:\/|$)/i.test(url.pathname);
 }
 export function ruleHost(raw){

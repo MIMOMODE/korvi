@@ -5,7 +5,8 @@ namespace Korvi;
 
 internal sealed class SetupWindow:Form
 {
-    readonly Action<SetupBrowser> install;
+    readonly Action<SetupBrowser>? install;
+    readonly Func<string,string?> chooseFolder;
     readonly Func<SetupBrowser,CancellationToken,Task<bool>> open;
     readonly Func<IProgress<string>,CancellationToken,Task>? bootstrap;
     readonly CancellationTokenSource closing=new();
@@ -17,6 +18,13 @@ internal sealed class SetupWindow:Form
     readonly ComboBox browser;
     readonly Label status,summary,description,heading,note;
     readonly Label browserCaption,location,folder,toolStatus,installedLabel;
+    readonly Label downloadCaption,destination;
+    readonly ActionButton browse,reset;
+    readonly ToolTip destinationHint=new();
+    readonly string? savedDestination;
+    string? selectedDestination;
+    internal string? DownloadChange=>StringComparer.OrdinalIgnoreCase.Equals(savedDestination,selectedDestination)
+        ?null:selectedDestination;
     readonly ProgressBar toolProgress;
     readonly Label[] steps;
     readonly System.Windows.Forms.Timer copied=new(){Interval=2200};
@@ -28,8 +36,10 @@ internal sealed class SetupWindow:Form
     internal SetupWindow(SetupBrowser? reload=null)
         :this(Bridge.Root,null,(target,ct)=>BrowserSetup.Open(target,Bridge.Root,ct),reload,MediaBootstrap.EnsureAsync){}
     internal SetupWindow(string root,Action<SetupBrowser>? install,Func<SetupBrowser,CancellationToken,Task<bool>> open,
-            SetupBrowser? reload=null,Func<IProgress<string>,CancellationToken,Task>? bootstrap=null){
-        this.root=root;this.install=install??(target=>menuAvailable=SetupPackage.Install(target));this.open=open;
+            SetupBrowser? reload=null,Func<IProgress<string>,CancellationToken,Task>? bootstrap=null,
+            Func<string,string?>? chooseFolder=null){
+        this.root=root;this.install=install;this.open=open;
+        this.chooseFolder=chooseFolder??PickFolder;
         this.bootstrap=bootstrap;
         Text="Korvi Setup";
         AutoScaleMode=AutoScaleMode.None;FormBorderStyle=FormBorderStyle.FixedDialog;
@@ -67,8 +77,16 @@ internal sealed class SetupWindow:Form
             e.DrawFocusRectangle();
         };
         Place(welcome,browser,207,304,320,36);
-        location=T(welcome,"Install location",29,363,480,22,13,Soft,true);
-        folder=T(welcome,root,29,388,498,24,14,Paper);
+        downloadCaption=T(welcome,"Folder for new downloads",29,349,294,23,15,Paper,true);
+        destination=T(welcome,"",29,373,294,24,14,Lilac);
+        destination.AccessibleName="Download location";
+        browse=B(welcome,"Choose","folder",BrowseDownloads,335,353,103);
+        reset=B(welcome,"Default","",()=>SelectDownloads(SetupPackage.DefaultDownloads),446,353,81);
+        browse.TabIndex=1;reset.TabIndex=2;
+        browse.AccessibleDescription="Choose where to save new downloads";
+        reset.AccessibleDescription="Use the default Korvi downloads folder";
+        location=T(welcome,"Install location",29,405,109,23,13,Soft,true);
+        folder=T(welcome,root,144,405,383,23,13,Soft);
         toolStatus=T(null,"",29,354,498,53,14,Lilac);
         toolStatus.Visible=false;
         toolStatus.AccessibleRole=AccessibleRole.StatusBar;
@@ -80,9 +98,9 @@ internal sealed class SetupWindow:Form
         confirm=B(welcome,"","down",InstallNow,282,454,247,true);
         if(installed){
             existingManager=B(welcome,"Open Manager","",OpenManager,141,454,131);
-            existingManager.TabIndex=2;
+            existingManager.TabIndex=4;
         }
-        confirm.TabIndex=1;cancel.TabIndex=3;
+        confirm.TabIndex=3;cancel.TabIndex=5;
         AcceptButton=confirm;CancelButton=cancel;
 
         installedLabel=T(guide,"Manager installed",262,24,266,28,14,Mint,true,ContentAlignment.MiddleRight);
@@ -112,7 +130,42 @@ internal sealed class SetupWindow:Form
             Text=heading.Text="Reload Korvi in "+target;
             ShowGuide();
             Shown+=(_,_)=>OpenBrowser();
+        }else{
+            try{savedDestination=SetupPackage.DownloadLocation(root);}
+            catch(Exception ex) when(ex is IOException or InvalidDataException or UnauthorizedAccessException){
+                // An unreadable library must never be replaced with an empty one.
+                // Leave the folder untouched unless the user explicitly selects one.
+                savedDestination=null;
+            }
+            SelectDownloads(savedDestination);
         }
+    }
+
+    string? PickFolder(string current){
+        using var picker=new FolderBrowserDialog{
+            Description="Choose where to save new downloads",UseDescriptionForTitle=true,
+            SelectedPath=current,ShowNewFolderButton=true
+        };
+        return picker.ShowDialog(this)==DialogResult.OK?picker.SelectedPath:null;
+    }
+
+    void BrowseDownloads(){
+        if(chooseFolder(selectedDestination??SetupPackage.DefaultDownloads) is {} path)
+            SelectDownloads(DownloadFolders.Normalize(path));
+    }
+
+    void SelectDownloads(string? path){
+        selectedDestination=path;
+        bool standard=StringComparer.OrdinalIgnoreCase.Equals(path,SetupPackage.DefaultDownloads);
+        destination.Text=standard?@"Downloads\Korvi":path??"Saved location unavailable";
+        destination.AccessibleDescription=path;
+        destinationHint.SetToolTip(destination,path);
+        reset.Enabled=!standard;
+    }
+
+    void ShowLocations(bool visible){
+        location.Visible=folder.Visible=browser.Visible=visible;
+        downloadCaption.Visible=destination.Visible=browse.Visible=reset.Visible=visible;
     }
 
     void SelectTarget(){
@@ -172,16 +225,21 @@ internal sealed class SetupWindow:Form
         if(installing || Installed || browser.SelectedIndex<0)return;
         installing=true;UseWaitCursor=true;
         cancel.Enabled=confirm.Enabled=browser.Enabled=false;confirm.Text="Installing…";
+        browse.Enabled=reset.Enabled=false;
         if(existingManager!=null)existingManager.Enabled=false;
         try{
             var target=selected;
-            await Task.Run(()=>install(target));
+            var downloads=DownloadChange;
+            await Task.Run(()=>{
+                if(install!=null)install(target);
+                else menuAvailable=SetupPackage.Install(target,downloads);
+            });
             if(IsDisposed || Disposing)return;
             // The Manager and extension are committed. Do not repeat installation
             // or registration if an optional media download needs to be retried.
             UseWaitCursor=false;
             cancel.Enabled=true;
-            location.Visible=folder.Visible=browser.Visible=false;
+            ShowLocations(false);
             browserCaption.Width=Px(498);
             browserCaption.Text=$"Setting up media for {target}";
             confirm.Text="Setting up media…";
@@ -191,7 +249,8 @@ internal sealed class SetupWindow:Form
             MediaResult(failure);
         }catch(Exception ex){
             if(IsDisposed || Disposing)return;
-            location.Visible=folder.Visible=browser.Visible=true;
+            ShowLocations(true);
+            browse.Enabled=true;SelectDownloads(selectedDestination);
             browserCaption.Text="Browser";browserCaption.Width=Px(160);
             MessageBox.Show(this,Program.ErrorText(ex,"Korvi setup could not finish. Please retry."),"Korvi Setup",MessageBoxButtons.OK,MessageBoxIcon.Warning);
             confirm.Text=confirm.AccessibleName="Try again";cancel.Enabled=confirm.Enabled=browser.Enabled=true;
@@ -323,7 +382,7 @@ internal sealed class SetupWindow:Form
         base.OnFormClosing(e);
     }
     protected override void Dispose(bool disposing){
-        if(disposing && !IsDisposed){closing.Cancel();copied.Dispose();closing.Dispose();}
+        if(disposing && !IsDisposed){closing.Cancel();copied.Dispose();closing.Dispose();destinationHint.Dispose();}
         base.Dispose(disposing);
     }
 }

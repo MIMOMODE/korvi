@@ -47,7 +47,7 @@ static class TransferDiagnostics
         string rate=options.Rate==0?"Unlimited":options.Rate+" KiB/s";
         string progress=t.Size>0?(int)t.Percent+"%":"Unknown size";
         return string.Join(Environment.NewLine,[
-            "Korvi Manager "+typeof(TransferDiagnostics).Assembly.GetName().Version!.ToString(2),
+            "Korvi Manager "+Application.ProductVersion,
             "Transfer · "+type+(t.Captured?" (browser)":""),
             "State · "+state,
             "Issue · "+Issue(t),

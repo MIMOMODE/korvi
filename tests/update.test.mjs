@@ -42,6 +42,12 @@ test("an installer-only release is current or requires a manual update",()=>{
   assert.throws(()=>selectRelease(release,previous.version),{code:"manualUpdate"});
 });
 
+test("an installer-only patch release upgrades 1.3 and 1.3.0 exactly once",()=>{
+  const patch={...metadata,tag_name:"v1.3.1",assets:[{name:"Korvi-Manager-v1.3.1-setup.exe",state:"uploaded"}]};
+  for(const current of ["1.3","1.3.0"])assert.throws(()=>selectRelease(patch,current),{code:"manualUpdate"});
+  for(const current of ["1.3.1","1.3.2"])assert.equal(selectRelease(patch,current),null);
+});
+
 test("the Firefox event page uses the same reviewed scripts, version and permissions",async()=>{
   const firefox=await bundle({firefox:true});
   const gecko=firefox.manifest.browser_specific_settings.gecko;

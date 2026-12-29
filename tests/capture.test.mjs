@@ -51,6 +51,7 @@ test("private, game, redirected, unsafe, completed and extension downloads stay 
     assert.equal(candidate({...item,...patch},optIn),undefined,JSON.stringify(patch));
   }
   for(const url of ["https://dl.fuckingfast.co/file","https://datanodes.to/file","https://github.com/MIMOMODE/korvi/releases/file",
+    "https://tunnel5.dlproxy.uk/download/example?sig=test",
     "https://uploads.online-fix.me/file","https://paste.fitgirl-repacks.site/","https://example.test/stream.mpd"]){
     assert.equal(candidate({...item,url,finalUrl:url},optIn),undefined,url);
   }

@@ -4,7 +4,7 @@ import {outputLink,missingLinks,fileLabel} from "./jdownloader.js";
 import {mirrorURL} from "./links.js";
 import {resolvePart} from "./host.js";
 import {recoverFileKeeper} from "./filekeeper.js";
-import {recoverDataNodes} from "./datanodes.js";
+import {dataNodesOnlyReady,recoverDataNodes} from "./datanodes.js";
 
 const host="com.mimomode.korvi";
 const reasons=new Set(["FileName","FileType","MissingSource","Duplicate","InvalidLink","InvalidTorrent",
@@ -32,11 +32,13 @@ function rejection(reply,payload){
 }
 
 export function makeBatch(job,list,mode){
-  if(!["direct","readyOnly"].includes(mode)) throw problem("nativeDirect");
+  const only=mode==="dnOnly";
+  if(!only && !["direct","readyOnly"].includes(mode)) throw problem("nativeDirect");
   if(!list.length) throw problem("choose");
   if(list.length>3000) throw problem("managerInvalidBatch");
   const names=new Set(),links=new Map();
   const files=list.map((item,index)=>{
+    if(only && !dataNodesOnlyReady(item))throw problem("dnMismatch");
     const link=outputLink(item,"direct");
     if(!link) throw missingLinks(list);
     if(typeof item.name!=="string" || !item.name.trim())throw fileProblem("managerFileName",list,index+1);
@@ -68,7 +70,9 @@ export function makeBatch(job,list,mode){
         item.torrent && item.external && /^[a-f0-9]{40}$/.test(item.infoHash) &&
         link==="magnet:?xt=urn:btih:"+item.infoHash)automaticArticle=job.url;
     return {name:item.name,automaticArticle,sources:[link,...(item.alternates || [])],sha256:item.sha256,
-      page:renew?page.href:null,fileKeeper:mirrorURL(item,"filekeeper"),dataNodes:mirrorURL(item,"datanodes"),
+      page:!only && renew?page.href:null,
+      fileKeeper:!only && (job.settings.mirrors || item.provider==="filekeeper")?mirrorURL(item,"filekeeper"):null,
+      dataNodes:job.settings.mirrors || item.provider==="datanodes"?mirrorURL(item,"datanodes"):null,
       torrent:!!item.torrent,infoHash:item.infoHash,catalogBytes:automaticArticle?item.catalogBytes:undefined,
       selection:automaticArticle?item.selection:undefined,notify:job.settings.notifyStart};
   });
@@ -83,14 +87,23 @@ export async function renewLink(data){
   const signal=AbortSignal.timeout(120000);
   const item={name:data.name,page:data.page,checked:true,state:"waiting",
     mirrors:{filekeeper:data.fileKeeper,datanodes:data.dataNodes}};
+  if(data.dataNodes && !data.fileKeeper && !data.page){
+    await recoverDataNodes([item],signal,()=>{},()=>{});
+    return dataNodesOnlyReady(item)?item.direct:null;
+  }
   const attempts=[
     async()=>{if(item.page) Object.assign(item,await resolvePart(item,signal));},
     ()=>recoverFileKeeper([item],signal,()=>{},()=>{}),
     ()=>recoverDataNodes([item],signal,()=>{},()=>{})
   ];
-  // Try a different host first on consecutive expirations.
-  for(let i=0;i<attempts.length && !item.direct;i++){
-    try{await attempts[(i+data.renewals)%attempts.length]();}catch{signal.throwIfAborted();}
+  // Resolving the same rejected link first can exhaust a large batch without
+  // ever checking its working mirror. Older managers only send a retry count.
+  const order=data.failedHost==="FuckingFast" ? [1,2,0] :
+    data.failedHost==="DataNodes" ? [1,0,2] :
+    [0,1,2].map(i=>(i+(data.renewals || 0))%3);
+  for(const i of order){
+    try{await attempts[i]();}catch{signal.throwIfAborted();}
+    if(item.direct)break;
   }
   return outputLink(item,"direct") || null;
 }

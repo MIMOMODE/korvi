@@ -1,4 +1,4 @@
-Korvi 1.3  |  Windows x64
+Korvi 1.3.1  |  Windows x64
 English / العربية / Français (LIS-MOI.txt)
 
 BEFORE YOU START
@@ -9,16 +9,21 @@ Peers can see your IP address and receive data. Turn this off in the
 extension's Settings before adding a page if you want to review it.
 Hashes cannot prove a file is safe. Leave blocked files in quarantine.
 
-Already on 1.3? Download the updated installer for the FitGirl pack
-picker, FileKeeper fix and player buttons. Pause transfers, exit Manager
-from the tray and run setup. Reload Korvi and refresh open browser tabs.
-The update checker skips releases with the same version number.
+Upgrading from 1.3? Pause transfers and exit Manager from the tray.
+Run the 1.3.1 installer, reload Korvi and refresh open browser tabs.
+Keep your current folders and partial downloads in place.
 
-Published version 1.3 and download verification
-https://github.com/MIMOMODE/korvi/releases/tag/v1.3
-https://github.com/MIMOMODE/korvi/blob/v1.3/docs/RELEASE-1.3.md
+For a DataNodes batch, paste one page per line into the extension using
+https://datanodes.to/id/name.zip. Check the selection and choose Start in
+Korvi Manager. Keep the tab open and complete any site checks. The
+DataNodes only mode excludes other hosts. Keep batches small enough
+to finish checking links within 15 minutes.
+
+Published version 1.3.1 and download verification
+https://github.com/MIMOMODE/korvi/releases/tag/v1.3.1
+https://github.com/MIMOMODE/korvi/blob/v1.3.1/docs/RELEASE-1.3.1.md
 Illustrated guide
-https://github.com/MIMOMODE/korvi/blob/v1.3/docs/GUIDE.md
+https://github.com/MIMOMODE/korvi/blob/v1.3.1/docs/GUIDE.md
 
 ADD LINKS AND MEDIA
 
@@ -66,10 +71,10 @@ INSTALL OR UPDATE
 
 1. Download the Windows installer. The first setup downloads about 181 MB
    of additional tools. Allow at least 400 MiB free on your Windows drive.
-   https://github.com/MIMOMODE/korvi/releases/download/v1.3/Korvi-Manager-v1.3-setup.exe
+   https://github.com/MIMOMODE/korvi/releases/download/v1.3.1/Korvi-Manager-v1.3.1-setup.exe
    Verify GitHub downloads on the release page. If upgrading, pause
    transfers and exit Manager from the tray. Keep AppData and your partial
-   files in place. Run Korvi-Manager-v1.3-setup.exe.
+   files in place. Run Korvi-Manager-v1.3.1-setup.exe.
 2. Choose Chrome, Opera, Firefox, Brave or Zen from the Browser dropdown.
    For Opera GX, choose Opera. Click Install and open. Wait for setup
    to finish, then click Copy path.
@@ -151,6 +156,14 @@ use Open torrent. Sign-in, CAPTCHAs or ambiguous links can prevent
 a transfer. Peers can see your
 IP address and may receive data. Manual imports still need review.
 
+In Korvi Setup, click Choose beside Folder for new downloads. Existing
+downloads keep their locations. Audio goes to Music and video to Videos
+unless you choose other folders in Import links > Set folders.
+
+Open a file's … menu and choose Connections to inspect active HTTPS
+transfers. If a torrent is blocked, check Manager for the name and type
+of the file that triggered the warning.
+
 The default folder is Downloads\Korvi. Under Settings > Download location,
 click Choose, pick a writable folder and click Save settings. Default
 restores the original folder. Existing jobs keep their paths. New HTTP
@@ -203,7 +216,7 @@ To unregister the manager, exit it and run in PowerShell
 & "$env:LOCALAPPDATA\Korvi\bin\Korvi.Manager.exe" --unregister
 Remove the extension in your browser. This preserves files and settings.
 
-العربية  |  Korvi 1.3
+العربية  |  Korvi 1.3.1
 
 تظل إعدادات الألعاب كما هي. اضغط Ctrl+I للصق روابط HTTPS أو استيراد
 ملف TXT. ضع رابطًا واحدًا في كل سطر. اختر Set folders لتعيين مجلد لكل فئة.
@@ -247,11 +260,13 @@ Audio tools ثم Open media وحدد المسار والصيغة ثم اضغط E
 يخفض وضع اللعب الأولوية ويحدّ السرعة ويؤجل فك الضغط. يمكنك تعديل
 الحد وتغيير سلوك إغلاق النافذة من الإعدادات. لكل لعبة جديدة مجلد باسمها.
 
-إذا كنت تستخدم الإصدار 1.3، نزّل برنامج التثبيت المحدّث لاختيار حزم اللعبة
-والحصول على إصلاح FileKeeper. لن يقترح مدقق التحديث إصدارًا يحمل الرقم نفسه.
+للترقية من الإصدار 1.3، استخدم برنامج التثبيت 1.3.1 لتحديث المدير والإضافة معًا.
+لتنزيل ملفات من DataNodes فقط، ألصق رابط كل ملف في سطر منفصل مع اسم الملف
+في نهاية الرابط. اختر الملفات وابدأ التنزيل في مدير Korvi. أبقِ التبويب مفتوحًا
+وأكمل أي تحقق يطلبه الموقع. اختر مجموعات صغيرة لأن مهلة المتابعة 15 دقيقة.
 نزّل برنامج التثبيت من GitHub وتحقق من التوقيع في صفحة الإصدار.
-https://github.com/MIMOMODE/korvi/releases/tag/v1.3
-https://github.com/MIMOMODE/korvi/releases/download/v1.3/Korvi-Manager-v1.3-setup.exe
+https://github.com/MIMOMODE/korvi/releases/tag/v1.3.1
+https://github.com/MIMOMODE/korvi/releases/download/v1.3.1/Korvi-Manager-v1.3.1-setup.exe
 للتحديث، أوقف التنزيلات مؤقتًا وأغلق المدير من منطقة الإعلام. احتفظ بمجلد
 AppData والملفات الجزئية وشغّل برنامج التثبيت. بعد التحديث أعد تحميل الإضافة.
 من قائمة Browser اختر Chrome أو Opera أو Firefox أو Brave أو Zen، ثم
@@ -316,6 +331,12 @@ FileKeeper الانتظار لكل ملف على حدة. تستخدم الصفح
 بإذن التنزيلات وأكمل التحقق المطلوب. اترك الملف باسمه الأصلي في مجلد
 Downloads الافتراضي في حساب ويندوز. يمكن استلامه تلقائيًا خلال 15 دقيقة.
 للمجلدات الأخرى اختر Open torrent من التطبيق.
+
+في Korvi Setup اضغط Choose بجانب Folder for new downloads لتحديد المجلد.
+تبقى التنزيلات السابقة في مكانها. تُحفظ ملفات الصوت في Music والفيديو في
+Videos ما لم تحدد مجلدات أخرى من Import links ثم Set folders.
+اختر Connections من قائمة الملف لعرض اتصالات HTTPS النشطة.
+إذا حُظر تورنت، راجع اسم الملف ونوعه في رسالة المدير.
 
 المجلد الافتراضي هو Downloads\Korvi. لتغييره، افتح Settings ثم اضغط
 Choose ضمن Download location واختر المجلد، ثم اضغط Save settings.

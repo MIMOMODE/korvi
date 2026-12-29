@@ -32,6 +32,13 @@ static partial class Checks
         }
     }
     static async Task MirrorTests(string root){
+        var node="https://node42.datanodes.to:8443/d/"+new string('A',72)+"/Sample%201.zip";
+        Expect(Guard.Web(node).Port==8443,"Recognize a named DataNodes archive on its HTTPS port");
+        foreach(var bad in new[]{node.Replace("8443","8444"),node.Replace("node42","other"),
+            node.Replace(".to:",".to.example:"),node.Replace("/d/","/other/"),node.Replace("https:","http:"),
+            node.Replace("node42","user@node42"),node+"?next=1",node+"#anchor",node.Replace("%20","%2F"),
+            node.Replace(".zip",".exe"),node.Replace("/d/A","/d/")})
+            await Reject(()=>Task.Run(()=>Guard.Web(bad)),"Refuse alternate ports, hosts and unsafe DataNodes paths");
         byte[] game=RandomNumberGenerator.GetBytes(111111),repair=RandomNumberGenerator.GetBytes(34567);
         var sizes=new Dictionary<string,long>{{"Example.v1-OFME.rar",game.Length},{"demo.rar",repair.Length}};
         Expect(HttpTransfers.MirrorLinks(Page,sizes).Count==2,"Match every Online-Fix mirror member exactly");

@@ -63,4 +63,22 @@ static class DownloadFolders
         }
         throw new IOException("No free folder name");
     }
+
+    // Include queued files in the reservation even before they exist on disk.
+    // Actual publication still refuses to replace a file created after enqueue.
+    internal static string MediaName(string folder,string original,HashSet<string> reserved){
+        var extension=Path.GetExtension(original);
+        var stem=Path.GetFileNameWithoutExtension(original);
+        for(int i=1;i<=10000;i++){
+            var suffix=i==1?"":$" ({i})";
+            int length=Math.Min(stem.Length,200-extension.Length-suffix.Length);
+            if(length>0 && char.IsHighSurrogate(stem[length-1]))length--;
+            var name=stem[..length]+suffix+extension;
+            if(reserved.Contains(name) || Path.Exists(Path.Combine(folder,name)))continue;
+            Guard.Payload(name);
+            reserved.Add(name);
+            return name;
+        }
+        throw new IOException("No free media file name");
+    }
 }

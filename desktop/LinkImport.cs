@@ -76,7 +76,9 @@ sealed partial class Window
             int y=97+i*46;
             LabelAt(form,category,24,y,94,33,14,true);
             var current=LinkStatus(form,120,y,322,33);
-            current.AutoEllipsis=true;current.Text=paths.GetValueOrDefault(category)??"Default download folder";
+            string DefaultPath()=>FileCategories.IsMedia(category)
+                ?FileCategories.DefaultFolder(manager.Downloads,category):"Default download folder";
+            current.AutoEllipsis=true;current.Text=paths.GetValueOrDefault(category)??DefaultPath();
             Tool(form,"Choose","",450,y,76,()=>{
                 using var picker=new FolderBrowserDialog{Description="Folder for "+category,
                     UseDescriptionForTitle=true,InitialDirectory=paths.GetValueOrDefault(category)??manager.Downloads};
@@ -84,7 +86,7 @@ sealed partial class Window
                 DownloadFolders.EnsureRoot(picker.SelectedPath,true);
                 current.Text=paths[category]=DownloadFolders.Normalize(picker.SelectedPath);
             });
-            Tool(form,"Reset","",534,y,65,()=>{paths.Remove(category);current.Text="Default download folder";});
+            Tool(form,"Reset","",534,y,65,()=>{paths.Remove(category);current.Text=DefaultPath();});
         }
         Choice(form,"Cancel","",328,110,DialogResult.Cancel);
         var save=Choice(form,"Save folders","check",449,150,DialogResult.None,true);
@@ -123,21 +125,29 @@ sealed partial class Window
         var note=LinkStatus(form,24,344,700,42);
         var validOnly=new CheckBox{Text="Queue valid links only",ForeColor=Soft,Font=Face(Px(13)),Visible=false};
         Place(validOnly,24,483,230,48);form.Controls.Add(validOnly);
-        LabelAt(form,"Folder name",24,393,245,22,13,true);
+        var titleLabel=LinkStatus(form,24,393,300,22);
+        titleLabel.Font=Face(Px(13),true);
         var title=LinkField(form,"Folder name","Imported files",24,420,309);
         title.MaxLength=100;
         LabelAt(form,"Category",351,393,160,22,13,true);
         var category=LinkMenu(form,"Category",351,424,181);category.Items.AddRange(FileCategories.All);
         category.SelectedIndex=0;
         var location=LinkStatus(form,24,452,696,25);location.AutoEllipsis=true;
-        void ShowPath()=>location.Text=manager.Settings.CategoryFolders.GetValueOrDefault(category.Text)??manager.Downloads;
+        var links=new List<ImportEntry>();
+        void ShowPath(){
+            var names=links.Where(l=>l.Ready).Select(l=>l.Name).ToArray();
+            bool shared=names.Length>0 && FileCategories.SharedMedia(category.Text,names);
+            title.AccessibleName=titleLabel.Text=shared?"Batch name":"Folder name";
+            location.Text=shared?string.Join("  ·  ",names.Select(FileCategories.For).Distinct()
+                .Select(manager.CategoryFolder).Distinct(StringComparer.OrdinalIgnoreCase)):
+                manager.Settings.CategoryFolders.GetValueOrDefault(category.Text)??manager.Downloads;
+        }
         category.SelectedIndexChanged+=(_,_)=>ShowPath();
         Tool(form,"Set folders","folder",545,420,179,()=>{CategoryFolders(form);ShowPath();});
         ShowPath();
         Choice(form,"Cancel","",423,106,DialogResult.Cancel);
         var go=Choice(form,"Queue files","down",539,185,DialogResult.None,true);
         var probe=Choice(form,"Check headers","search",236,164,DialogResult.None);
-        var links=new List<ImportEntry>();
         bool busy=false,refreshing=false;
         CancellationTokenSource? checking=null;
         void RefreshRows(){
@@ -145,6 +155,7 @@ sealed partial class Window
             refreshing=true;
             try{
                 ImportEntry.Validate(links);
+                ShowPath();
                 int ok=0;
                 for(int i=0;i<links.Count;i++){
                     var row=links[i];

@@ -105,6 +105,7 @@ sealed partial class HttpTransfers
                     expected=checked(last-first+1);
                 }else if(res.StatusCode!=HttpStatusCode.OK)throw VodManifest.Invalid();
                 if(expected>limit)throw VodManifest.Unsupported();
+                using var connection=new ConnectionInfo(job,res,part.Url);
                 using var timeout=CancellationTokenSource.CreateLinkedTokenSource(ct);
                 timeout.CancelAfter(TimeSpan.FromSeconds(40));
                 Stream body;
@@ -127,6 +128,7 @@ sealed partial class HttpTransfers
                         await limiter.Wait(n,kib,ct);
                         await file.WriteAsync(buffer.AsMemory(0,n),ct);
                         job.AddBytes(n);
+                        connection.Received(n);
                     }
                     if(file.Length==0 || expected.HasValue && file.Length!=expected)
                         throw new HttpRequestException("Truncated media segment");

@@ -58,6 +58,10 @@ sealed class Transfer
     // Null is the original Downloads/Korvi location, even after the preference changes.
     public string? DownloadRoot {get;set;}
     public string? FolderName {get;set;}
+    // A shared media destination is already the final directory. Legacy
+    // transfers keep their original per-batch directories and checkpoints.
+    [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingDefault)] public bool SharedMediaFolder {get;set;}
+    [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)] public string? RequestedName {get;set;}
     [JsonIgnore] public string TorrentDirectory=>FolderName==null?Id:"Torrent files";
     public string Name {get;set;}="";
     public string[] Sources {get;set;}=[];
@@ -115,9 +119,12 @@ sealed class Transfer
     public int RetryCount {get;set;}
     public DateTime RetryAt {get;set;}
     // Browser resolution has a 120 s timeout. Allow one background poll as well.
-    [JsonIgnore] public DateTime RetryDue=>State=="Refresh"?RetryAt.AddSeconds(150):RetryAt;
+    [JsonIgnore] public DateTime BrowserDeferredUntil;
+    [JsonIgnore] public DateTime RetryDue=>State=="Refresh" ?
+        (BrowserDeferredUntil>RetryAt.AddSeconds(150)?BrowserDeferredUntil:RetryAt.AddSeconds(150)) : RetryAt;
     [JsonIgnore] public long Speed;
     [JsonIgnore] public int Streams;
+    [JsonIgnore] internal List<ConnectionInfo>? LiveConnections;
     [JsonIgnore] public long Previous;
     [JsonIgnore] public CancellationTokenSource? Stop;
     [JsonIgnore] public string? Requested;
@@ -218,9 +225,18 @@ static partial class Guard
         FileName(Uri.UnescapeDataString(parts[3]));
         return true;
     }
+    static bool DataNodesArchive(Uri u){
+        if(u.Port!=8443 || u.Query!="" || u.Fragment!="" ||
+           !Regex.IsMatch(u.Host,@"^node[0-9]{1,4}\.datanodes\.to\z") ||
+           !Regex.IsMatch(u.AbsolutePath,@"^/d/[a-zA-Z0-9_-]{72}/[^/]+\z") ||
+           u.OriginalString!=u.AbsoluteUri)return false;
+        string name=Uri.UnescapeDataString(u.Segments[^1]);
+        Payload(name);
+        return Regex.IsMatch(name,@"\.(zip|rar|7z|tar|gz|bz2|xz|zst|bin|iso|dat|[0-9]{3})\z",RegexOptions.IgnoreCase);
+    }
     public static Uri Web(string raw){
         if(raw.Length>8192 || !Uri.TryCreate(raw,UriKind.Absolute,out Uri? u) || u.Scheme!="https" ||
-           (!u.IsDefaultPort && !OnlineTorrent(u)) || u.UserInfo!="" || !u.Host.Contains('.') || u.IsLoopback ||
+           (!u.IsDefaultPort && !OnlineTorrent(u) && !DataNodesArchive(u)) || u.UserInfo!="" || !u.Host.Contains('.') || u.IsLoopback ||
            IPAddress.TryParse(u.Host,out var ip) && !Public(ip))
             throw new InvalidDataException("Only public HTTPS links are accepted");
         return u;

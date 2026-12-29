@@ -30,7 +30,66 @@ static class MediaFileChecks
         }
     }
 
+    static async Task SharedFolders(string root,Action<bool,string> expect){
+        var data=Path.Combine(root,"shared-media-data");
+        var downloads=Path.Combine(root,"shared-media");
+        var music=Directory.CreateDirectory(Path.Combine(downloads,"Music")).FullName;
+        var videos=Path.Combine(downloads,"Videos");
+        var original=Path.Combine(music,"Track.mp3");
+        File.WriteAllText(original,"previous download");
+        string Id()=>Guid.NewGuid().ToString();
+        var one=new CaptureRequest(Id(),"https://public.media.test/one","Track.mp3");
+        var two=new CaptureRequest(Id(),"https://public.media.test/two","track.mp3");
+        var clip=new CaptureRequest(Id(),"https://public.media.test/clip","Clip.mp4");
+        using(var app=new Manager(data,downloads)){
+            app.Capture(one);app.Capture(two);app.Capture(clip);
+            var rows=app.List();
+            expect(rows.Select(t=>t.Name).SequenceEqual(["Track (2).mp3","track (3).mp3","Clip.mp4"]) &&
+                rows.All(t=>t.SharedMediaFolder) && rows.Select(app.Folder).SequenceEqual([music,music,videos]),
+                "Existing and queued media names get separate destinations without title folders");
+            app.ControlMany(rows,"pause");
+            app.Configure(app.Settings with{DownloadRoot=Path.Combine(root,"other-media-root")});
+        }
+        var fixture=new Dictionary<string,byte[]>{{"one",new byte[1024]},{"two",new byte[2048]},{"clip",new byte[3072]}};
+        using var again=new Manager(data,downloads,new Peer(fixture));
+        var saved=again.List();
+        expect(saved.All(t=>t.State=="Paused") && saved.Select(again.Folder).SequenceEqual([music,music,videos]) &&
+            again.Capture(one).State=="committed" && again.List().Length==3,
+            "Restart and a changed download root preserve media paths and original browser receipts");
+        again.ControlMany(saved,"resume");
+        again.Tick();
+        await Task.WhenAll(saved.Select(t=>t.Worker??Task.CompletedTask)).WaitAsync(TimeSpan.FromSeconds(10));
+        string Output(Transfer t)=>Path.Combine(again.Folder(t),t.Name);
+        expect(saved.All(t=>t.State=="Complete" && new FileInfo(Output(t)).Length==t.Size) &&
+            !Directory.EnumerateDirectories(music).Any() && !Directory.EnumerateDirectories(videos).Any(),
+            "Simultaneous browser media transfers finish in the two shared directories");
+        await again.RemoveAsync([saved[0],saved[2]],true);
+        expect(!File.Exists(Output(saved[0])) && File.Exists(Output(saved[1])) && File.ReadAllText(original)=="previous download" &&
+            !File.Exists(Output(saved[2])) && Directory.Exists(videos),
+            "Deleting selected media keeps siblings, pre-existing files and the empty video directory");
+        again.Capture(new(Id(),"https://public.media.test/late","Late.mp3"));
+        var late=again.List().Last();
+        late.State="Failed";
+        late.Hash=saved[1].Hash;
+        File.Copy(Output(saved[1]),Output(late));
+        var partial=Path.Combine(again.Folder(late),".fg-"+late.Id+".0");
+        File.WriteAllText(partial,"unfinished transfer");
+        await again.RemoveAsync([late],true);
+        expect(File.Exists(Output(late)) && !File.Exists(partial),
+            "An unpublished transfer cannot delete a matching file created by another writer");
+        again.Add(Id(),"Game package",[new("bonus.mp4",["https://public.media.test/bonus"]),new("game.rar",["https://public.media.test/archive"])]);
+        expect(again.List().Skip(1).All(t=>!t.SharedMediaFolder && again.Folder(t)==Path.Combine(again.Downloads,"Game package")),
+            "Game batches retain bundled media in the game directory");
+        var mixed=Id();
+        again.AddLinks(mixed,"Playlist",[new("song.mp3",["https://public.media.test/song"]),
+            new("clip.mp4",["https://public.media.test/movie"])],"General");
+        expect(again.List().Where(t=>t.Batch==mixed).Select(again.Folder).SequenceEqual(
+            [Path.Combine(again.Downloads,"Music"),Path.Combine(again.Downloads,"Videos")]),
+            "An imported audio and video playlist routes files by their media type");
+    }
+
     internal static async Task Run(string root,Action<bool,string> expect){
+        await SharedFolders(root,expect);
         var toolDir=Environment.GetEnvironmentVariable("KORVI_TEST_FFMPEG");
         if(string.IsNullOrWhiteSpace(toolDir))return;
         string dir=Directory.CreateDirectory(Path.Combine(root,"media-downloads")).FullName;

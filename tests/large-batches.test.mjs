@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {newJob,run} from "../src/core/runner.js";
-import {packGroups,prepareFitGirl} from "../src/core/fitgirl.js";
+import {packGroups,prepareFitGirl,packName} from "../src/core/fitgirl.js";
 import {applyPreferences,automaticReady,record,preferences} from "../src/core/preferences.js";
 import {createNative,makeBatch,managerIssueKey} from "../src/core/native.js";
 import {resolveBatch} from "../src/core/host.js";
@@ -267,6 +267,42 @@ test("FitGirl classifies named DLC, optional languages, shared packs and multipl
   const other={...job(),url:"https://dodi-repacks.site/demo/",items};
   prepareFitGirl(other);
   assert.equal(other.packPicker,undefined);
+});
+
+test("Battlefield's 58 standalone texture volumes can be omitted without losing the game",()=>{
+  const prefix="Battlefield_6_";
+  const items=["Battlefield_6_--_fitgirl-repacks.site_--_.part01.rar",
+    ...Array.from({length:58},(_,i)=>prefix+"HD_Textures_Pack_--_fitgirl-repacks.site_--_.part"+String(i+1).padStart(2,"0")+".rar")
+  ].map(name=>({name}));
+  applyPreferences(items,preferences({extras:false}));
+  const [game,,,options]=packGroups(items);
+  assert.deepEqual(game.indices,[0]);
+  assert.equal(options.packs.size,1);
+  assert.equal(options.indices.length,58);
+  assert.deepEqual(items.filter(i=>i.checked),[items[0]]);
+  assert.equal(packName(items[1].name),"Battlefield 6 HD Textures Pack");
+});
+
+test("Host errors show a public provider and an actionable cause without server details",()=>{
+  const item={state:"Failed",issueCode:"Host",issueHost:"FuckingFast",issue:"HTTP 403. secret https://a.test/"};
+  assert.match(transferProblem(item),/FuckingFast HTTP 403/);
+  assert.doesNotMatch(transferProblem(item),/secret|a\.test/);
+  assert.doesNotMatch(transferProblem({...item,issueHost:"https://a.test/"}),/a\.test/);
+  const html=transferProblem({...item,issue:"The host sent a web page instead of a file."});
+  const range=transferProblem({...item,issue:"The host sent a different part of the file."});
+  assert.notEqual(html,range);
+});
+
+test("Disabled mirror recovery never sends other mirror addresses to the desktop",()=>{
+  const file={...ready(1),mirrors:{
+    datanodes:"https://datanodes.to/code/"+part(1),
+    filekeeper:"https://filekeeper.net/code/"+part(1)
+  }};
+  const current=job();
+  assert.equal(makeBatch(current,[file],"direct").files[0].fileKeeper,file.mirrors.filekeeper);
+  current.settings.mirrors=false;
+  const selected=makeBatch(current,[file],"direct").files[0];
+  assert.ok(!selected.dataNodes && !selected.fileKeeper && selected.page);
 });
 
 test("A failed supplementary mirror cannot block a fully resolved primary selection",async t=>{

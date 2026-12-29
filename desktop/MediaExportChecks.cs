@@ -46,6 +46,8 @@ static class MediaExportChecks
             expect(Send("https://cdn.example.org/video.m3u8","hls-mp4","VOD.mp4").State=="committed" &&
                 Send("https://cdn.example.org/audio.mpd","dash-mp3","Podcast.mp3").State=="committed",
                 "Page manifest actions do not open the manual track picker");
+            expect(m.List().Select(m.Folder).SequenceEqual(new[]{"Videos","Music","Videos","Music"}.Select(d=>Path.Combine(folder,d))),
+                "Web media and playlists share destination folders by output format");
             m.Tick();
             expect(m.List().All(t=>t.UsesMediaTools && !t.Busy && t.Detail.Contains("Gaming")) &&
                 m.List().Select(t=>t.MediaSourceKind).SequenceEqual(["file","file","hls","dash"]),

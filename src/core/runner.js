@@ -3,7 +3,7 @@ import {gameURL} from "./sources.js";
 import {knownHost,resolveArticle} from "./article-resolver.js";
 import {sourceURL,extract,addMirrorPaste,mirrorURL} from "./links.js";
 import {recoverFileKeeper} from "./filekeeper.js";
-import {recoverDataNodes} from "./datanodes.js";
+import {importWindow,recoverDataNodes} from "./datanodes.js";
 import {resolveBatch} from "./host.js";
 import {directReady,exportText,sendToJD} from "./jdownloader.js";
 import {chosen,applyPreferences,automaticReady,autoTorrents} from "./preferences.js";
@@ -111,6 +111,8 @@ async function fill(job,queue,control,update,status) {
 }
 
 export async function run(job,action,control,save,update) {
+  delete job.watchDN;
+  delete job.dnSendUntil;
   const {signal}=control;
   const status=message=>{
     job.detail=message;
@@ -239,6 +241,13 @@ export async function run(job,action,control,save,update) {
     job.notified=job.phase;
     await control.monitor?.notify("notifyExtract",job.phase==="complete"?"extractDone":"partialJob",job.title,job.id);
     signal.throwIfAborted();
+  }
+  // Only an explicit Start on this selection may continue after a browser
+  // verification. A link-only extraction, retry or restored job cannot send.
+  if(prepareAndSend && job.phase==="partialJob" && job.settings.manager &&
+     !job.submitted && !job.restored && !job.review &&
+     selected.some(i=>!directReady(i) && mirrorURL(i,"datanodes"))){
+    job.dnSendUntil=Date.now()+importWindow;
   }
   if((prepareAndSend && job.phase==="complete") || automaticReady(job))
     await send(job,"direct",control,save);

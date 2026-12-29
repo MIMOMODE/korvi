@@ -1,17 +1,17 @@
-# Korvi 1.3 · Installer et utiliser Korvi Manager
+# Korvi 1.3.1 · Installer et utiliser Korvi Manager
 
-[Télécharger Korvi pour Windows x64](https://github.com/MIMOMODE/korvi/releases/download/v1.3/Korvi-Manager-v1.3-setup.exe) · [Version 1.3 sur GitHub](https://github.com/MIMOMODE/korvi/releases/tag/v1.3) · [Notes de version](RELEASE-1.3.md) · [English](GUIDE.md) · [العربية](README.txt)
+[Télécharger Korvi pour Windows x64](https://github.com/MIMOMODE/korvi/releases/download/v1.3.1/Korvi-Manager-v1.3.1-setup.exe) · [Version 1.3.1 sur GitHub](https://github.com/MIMOMODE/korvi/releases/tag/v1.3.1) · [Notes de version](RELEASE-1.3.1.md) · [English](GUIDE.md) · [العربية](README.txt)
 
 **Si tu télécharges uniquement depuis FitGirl, DODI ou Online-Fix, tu n’as rien à activer.** Le bouton sur la fiche, la sélection des fichiers et langues, la file par jeu et le choix de JDownloader restent disponibles. Les boutons MP4 et MP3 utilisent Korvi Manager et demandent ton autorisation avant de s’afficher sur les sites.
 
-**Tu as déjà la version 1.3 ?** Pour obtenir le [sélecteur de fichiers](#choisir-les-fichiers-fitgirl), le correctif FileKeeper et les [boutons MP4 et MP3](#télécharger-depuis-un-lecteur), télécharge à nouveau l’EXE. Mets les transferts en pause, quitte Manager depuis la zone de notification, lance l’installateur et recharge l’extension. La recherche de mises à jour ignore les versions qui portent le même numéro.
+**Tu utilises déjà la version 1.3 ?** Mets tes transferts en pause, quitte Manager depuis la zone de notification et lance le nouvel installateur. Recharge ensuite Korvi dans ton navigateur. Conserve les anciens dossiers et les fichiers partiels pour retrouver ta progression.
 
 ## Installer ou mettre à jour sur Windows x64
 
-Le fichier **Korvi-Manager-v1.3-setup.exe** contient Manager et l’extension. Tu n’as pas besoin des archives du code source proposées par GitHub. [Vérifie le programme](GUIDE.md#verify-a-download) avec les empreintes et la signature du projet dans les [notes de version](RELEASE-1.3.md).
+Le fichier **Korvi-Manager-v1.3.1-setup.exe** contient Manager et l’extension. Tu n’as pas besoin des archives du code source proposées par GitHub. [Vérifie le programme](GUIDE.md#verify-a-download) avec les empreintes et la signature du projet dans les [notes de version](RELEASE-1.3.1.md).
 
 1. Si tu mets Korvi à jour, laisse les transferts se terminer ou mets-les en pause, puis quitte Manager depuis l’icône près de l’horloge. Conserve le dossier `%LOCALAPPDATA%\Korvi`, tes dossiers de téléchargement et les fichiers partiels.
-2. Garde ta connexion Internet pour la [configuration automatique des outils](#configuration-automatique-des-outils-multimédias). Prévois environ 181 Mo de téléchargement et au moins 400 Mio libres sur le disque Windows. Lance le programme avec le même compte Windows. Dans **Browser**, choisis ton navigateur puis clique sur **Install and open**. Pour Opera GX, choisis **Opera**.
+2. Garde ta connexion Internet pour la [configuration automatique des outils](#configuration-automatique-des-outils-multimédias). Prévois environ 181 Mo de téléchargement et au moins 400 Mio libres sur le disque Windows. Lance le programme avec le même compte Windows. Dans **Browser**, choisis ton navigateur. Pour Opera GX, choisis **Opera**. Pour changer le dossier des prochains téléchargements, clique sur **Choose** à côté de **Folder for new downloads**, puis sur **Install and open**. Les transferts déjà dans ta file gardent leur emplacement.
 3. Attends le message **Manager and media tools ready**. Si l’extension est déjà chargée depuis le dossier de Korvi, recharge-la sur la page des extensions. Sinon, clique sur **Copy path** et suis les instructions du tableau. Actualise ensuite les onglets ouverts.
 4. Dans l’extension, choisis **Réglages → Ouvrir Korvi Manager** pour vérifier la connexion. Relance les transferts en pause. Si une source a changé ou ne permet pas la reprise, le fichier concerné peut devoir repartir de zéro.
 
@@ -47,6 +47,26 @@ Pour prendre uniquement le jeu et le français, laisse **Jeu** coché. Décoche 
 
 Garde le navigateur ouvert pendant les comptes à rebours de FileKeeper. Sur un gros lot, la recherche peut durer plusieurs minutes avant que Manager affiche la première ligne. En 4G, cette vérification consomme aussi des données. L’option torrent peut inclure les packs décochés.
 
+### Relancer les parties en échec
+
+Si un lien fonctionne dans le navigateur mais donne une erreur HTTP 403 dans Manager, l’hébergeur peut exiger une session vérifiée ou un nouveau lien. Garde **Chercher les parties manquantes sur FileKeeper puis DataNodes** coché avant d’envoyer le lot. Si le serveur refuse une partie, Manager peut alors essayer la même archive sur FileKeeper. Le site impose son propre compte à rebours pour chaque fichier.
+
+- Si le lot est déjà en échec, ouvre son menu **… → Retry**. Les parties terminées restent en place.
+- Pour une partie manquante, clique sur **DataNodes → Korvi** et autorise l’accès facultatif aux téléchargements. Garde l’onglet ouvert. Korvi attend que DataNodes active son bouton gratuit. Termine toute vérification demandée par le site. Si le bouton reste affiché après le décompte, clique dessus.
+- Korvi surveille uniquement la dernière partie ouverte, pendant 15 minutes. Dès qu’il reconnaît son téléchargement, il le met en pause dans le navigateur et importe le lien. Si tu avais cliqué sur **Démarrer** dans le sélecteur, le lot part dans Manager une fois la sélection complète, sans changement de sélection, dans les 15 minutes suivant la demande. Sinon, clique sur **Démarrer** quand tous les liens sont prêts.
+- Si l’import automatique échoue, mets la partie en pause dans le navigateur et clique sur **Importer le lien DataNodes** dans Korvi. Si le navigateur a déjà terminé le fichier, évite de le lancer une deuxième fois.
+- Si seul un pack facultatif manque, décoche-le dans **Options** pour lancer le jeu de base. Une archive en plusieurs parties exige toutes ses parties.
+
+## Utiliser DataNodes uniquement
+
+1. Choisis **Korvi Manager** dans les réglages de l’extension. Dans **Extraction**, colle un lien DataNodes par ligne avec le nom du fichier à la fin, comme dans cet exemple fictif `https://datanodes.to/example01/Archive.part01.rar`.
+2. Clique sur **Extraire les liens**, vérifie les fichiers cochés puis clique sur **Démarrer dans Korvi Manager**. Une liste collée utilise **DataNodes uniquement**. Ce mode est aussi disponible quand chaque fichier sélectionné possède un lien DataNodes correspondant.
+3. Garde l’onglet ouvert. Le navigateur peut demander une autorisation pour Korvi et une autre pour les téléchargements multiples du site. Termine les éventuels contrôles de DataNodes.
+
+Korvi traite les pages une par une. Il suspend la copie du navigateur dès qu’il reconnaît le fichier. Un petit fichier peut finir dans le navigateur avant cette pause. Le lot part dans Manager une fois tous les liens prêts. Vérifie que le compteur d’octets augmente pour chaque fichier.
+
+Le suivi dure **15 minutes pour l’ensemble du lot**. Réduis la sélection si les délais du site sont trop longs. Ferme l’onglet DataNodes pour arrêter la collecte. Dans ce mode, Korvi ne passe pas par FileKeeper, même pour renouveler un lien.
+
 ## Garder tes réglages de jeu
 
 Dans l’extension, choisis le gestionnaire, les langues du jeu et les fichiers facultatifs sous **Réglages → Téléchargements**. Utilise **Télécharger avec Korvi** sur la fiche ou colle une adresse dans **Extraction**. Pour plusieurs jeux, ajoute jusqu’à 40 fiches dans **File**, une adresse par ligne. Garde le navigateur ouvert pour le renouvellement des liens compatibles.
@@ -70,10 +90,18 @@ https://example.org/download?id=42 | Transcription.pdf
 - La limite est de **3 000 liens** et de **4 Mio** par fichier TXT. Utilise UTF-8. Les doublons de lien et de nom, les adresses invalides et les noms manquants sont indiqués par ligne.
 - Pour retrouver les noms et les tailles, clique sur **Check headers**. Manager interroge les serveurs indiqués dans la liste, jusqu’à quatre liens à la fois. **Stop checks** interrompt la recherche. La saisie manuelle d’un nom garde la priorité.
 - Modifie la colonne **File name** ou corrige le texte. Coche **Queue valid links only** uniquement si tu veux ignorer les lignes signalées.
-- **Folder name** nomme le dossier du lot. **Category → Set folders** permet d’affecter un dossier aux nouveaux imports de chaque catégorie. **Reset** revient au dossier général. Termine avec **Save folders**. Les anciens transferts gardent leur emplacement.
+- **Folder name** nomme le dossier du lot. Pour une liste de médias, **Batch name** nomme le lot dans la file. Korvi range les pistes dans **Music** et les vidéos dans **Videos**. Pour personnaliser ces emplacements, utilise **Category → Set folders**, puis **Save folders**. Si un nom existe déjà, Korvi ajoute un numéro au nouveau fichier.
 - Vérifie le nombre affiché sur le bouton **Queue**, puis clique dessus. Déplie le lot dans Manager pour suivre chaque fichier.
 
 ![Import des liens avec une URL répétée et un fichier à nommer](manager-links.png)
+
+### Voir les connexions et comprendre un blocage
+
+Déplie le lot et clique sur **… → Connections** à côté du fichier. Chaque ligne indique le serveur, la réponse HTTP, la plage d’octets, le volume reçu et le débit. Une connexion réutilisée peut ne pas afficher d’adresse IP. La liste se vide quand le transfert se termine. Les adresses des pairs BitTorrent restent masquées.
+
+![Deux connexions HTTPS actives sur des plages différentes du même fichier](connections.png)
+
+Si Manager bloque un torrent, lis le nom du fichier dans le message ou dans **Details**. Un seul script ou raccourci peut bloquer tout le torrent. Choisis une source qui ne contient pas ce fichier.
 
 ## Utiliser le navigateur
 

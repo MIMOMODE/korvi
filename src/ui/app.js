@@ -8,7 +8,7 @@ import {t,language,localize,preference} from "../core/i18n.js";
 import {sourceURL,mirrorURL} from "../core/links.js";
 import {active,packCodes,chosen,autoTorrents} from "../core/preferences.js";
 import {directReady,outputLink,exportText} from "../core/jdownloader.js";
-import {importDataNodes} from "../core/datanodes.js";
+import {dataNodesOnlyReady,requestDataNodesImport} from "../core/datanodes.js";
 import {setupUpdates} from "./update.js";
 import {label,translate,renderActions,renderFiles,renderHistory,selected,pendingSummary} from "./files.js";
 
@@ -72,6 +72,7 @@ function theme() {
 }
 
 function quickAuto(){
+  $("quick").hidden=/^\s*https:\/\/datanodes\.to\//i.test($("address").value);
   let torrent=false;
   try{torrent=settings.manager && articleURL(sourceURL($("address").value));}catch{}
   const input=$("autoSend"),key=torrent?"autoTorrents":"autoSend";
@@ -139,17 +140,19 @@ function render() {
   if(!job) return;
   const choosing=job.phase==="choosing";
   $("progress").hidden=$("count").parentElement.hidden=choosing;
-  if(choosing)$("mode").value="direct";
-  $("mode").hidden=choosing;
+  const watching=job.watchDN?.expires>Date.now();
+  if(job.dnList || watching && job.watchDN.only)$("mode").value="dnOnly";
   const list=chosen(job);
-  const ready=list.filter(directReady);
+  const only=$("mode").value==="dnOnly" && settings.manager && !job.submitted && !job.restored && !job.review;
+  if(only || job.dnList)$("overrides").hidden=true;
+  const ready=list.filter(only?dataNodesOnlyReady:directReady);
   const pending=list.length-ready.length;
   const phase=$("phase");
   phase.dataset.state=job.phase;
   phase.textContent=label(job.phase,job.nativeBatch);
   $("game").title=job.title;
   $("fresh").hidden=busy;
-  $("stop").hidden=!busy || job.phase==="sending";
+  $("stop").hidden=(!busy && !watching) || job.phase==="sending";
   const found=(job.reviewLinks || []).filter(link=>link.host).length;
   $("count").textContent=job.attachmentName || (!job.items.length && job.reviewLinks?.length ?
     (found?t("hostCount",found):busy?t("findingSource"):t("hostCount",0)):t("count",ready.length,list.length));
@@ -166,7 +169,8 @@ function render() {
   }
   if(ready.some(i=>i.external)) groups.push(new URL(job.url).hostname);
   $("mirrors").textContent=groups.join(" · ");
-  $("detail").textContent=choosing ? t("pickHint") : job.phase==="sent" ? (job.nativeBatch?"":t("sent",job.sendCount)) :
+  $("detail").textContent=only && watching ? t(["dnCheck","dnLane","dnReceipt"][job.watchDN.step] || "dnCheck",job.items[job.watchDN.index].name) :
+    choosing ? t("pickHint") : job.phase==="sent" ? (job.nativeBatch?"":t("sent",job.sendCount)) :
     job.phase==="sending" ? t(job.settings.manager?"managerSending":"sending") :
     job.phase==="complete" && settings.manager && !job.submitted && ready.length && !pending ? t("managerReady") :
     translate(job.detail) || (busy?t("bgHint"):"");
@@ -175,23 +179,23 @@ function render() {
   if (job.problem) warnings.push(translate(job.problem));
   if (job.mirrorProblem) warnings.push(translate(job.mirrorProblem));
   if (job.phase==="jdUnknown" && !job.problem) warnings.push(t("jdUnknown"));
-  if(!choosing && !busy && pending && !job.attachmentName && job.phase!=="sent" && job.problem?.key!=="firstMissing"){
+  if(!only && !watching && !choosing && !busy && pending && !job.attachmentName && job.phase!=="sent" && job.problem?.key!=="firstMissing"){
     warnings.push(pendingSummary(list,job.deferredReason));
   }
   $("warning").textContent=warnings.join(" ");
   $("issues").hidden=choosing || busy || !pending || !!job.attachmentName;
   const blocked=list.find(i=>!i.direct && i.state==="blocked");
-  $("verify").hidden=!!job.attachmentName || busy || (job.items.length>0 && !blocked);
+  $("verify").hidden=only || !!job.attachmentName || busy || (job.items.length>0 && !blocked);
   $("verify").querySelector("span").textContent=blocked ? t("open","FuckingFast") : t("sourcePage");
   $("verify").setAttribute("aria-label",$("verify").textContent);
-  $("retry").hidden=choosing || !!job.attachmentName || busy || (!!job.items.length && !pending);
+  $("retry").hidden=only || watching || choosing || !!job.attachmentName || busy || (!!job.items.length && !pending);
   $("retry").querySelector("span").textContent=t(job.phase==="paused"?"resume":"retry");
-  $("fitGirlTorrent").hidden=choosing || busy || !settings.manager || !job.fitGirlTorrent || job.submitted || !pending;
-  $("refresh").hidden=choosing || busy || !job.items.length;
+  $("fitGirlTorrent").hidden=only || choosing || busy || !settings.manager || !job.fitGirlTorrent || job.submitted || !pending;
+  $("refresh").hidden=job.dnList || only || choosing || busy || !job.items.length;
   $("alerts").hidden=!!(!warnings.length && $("verify").hidden && $("retry").hidden && $("refresh").hidden);
   $("fileTools").hidden=!job.items.length;
   renderActions(job,list,pending,busy,settings.manager);
-  renderFiles(job,language);
+  renderFiles(job,language,settings.manager);
   managerView(settings,job);
   const hostLinks=job.attachmentName?[]:[...(job.reviewLinks || [])].sort((a,b)=>Number(!!b.fileName)-Number(!!a.fileName));
   $("reviewLinks").replaceChildren(...hostLinks.map(item=>{
@@ -255,6 +259,9 @@ function mirrors(){
 
 async function submit(){
   try {
+    const raw=$("address").value;
+    if(/^\s*https:\/\/datanodes\.to\//i.test(raw))return await command("dnList",{urls:raw});
+    if(raw.length>2048)throw new Error(t("badUrl"));
     const url=sourceURL($("address").value);
     $("submit").disabled=true;
     $("submit").setAttribute("aria-busy","true");
@@ -282,6 +289,13 @@ async function transfer(action) {
   try {
     if(action==="send"){
       const {id,submitted}=job;
+      if(mode==="dnOnly"){
+        const indices=job.items.flatMap((item,index)=>item.checked?[index]:[]);
+        if(indices.some(i=>!dataNodesOnlyReady(job.items[i])) &&
+           !await chrome.permissions.request({permissions:["downloads"]}).catch(()=>false))
+          return feedback(t("denied"),true);
+        return command("send",{id,mode,indices});
+      }
       if(submitted && !await ask("tried","resend")) return;
       return command("send",{id,mode,confirmed:submitted});
     }
@@ -330,6 +344,14 @@ function bindControls() {
 
   $("source").onsubmit=event=>{event.preventDefault();submit();};
   const input=$("address");
+  input.onpaste=event=>{
+    const raw=event.clipboardData?.getData("text/plain")?.trim();
+    if(!/^https:\/\/datanodes\.to\//i.test(raw))return;
+    event.preventDefault();
+    if(raw.length>input.maxLength){feedback(t("dnListFormat"),true);return;}
+    input.value=raw.replace(/\s+/g," ");
+    input.dispatchEvent(new Event("input"));
+  };
   input.oninput=event=>{
     quickAuto();
     $("clear").hidden=!input.value;
@@ -357,7 +379,7 @@ function bindControls() {
     $("fileDisclosure").setAttribute("aria-expanded","true");
     $("searchFile").value="";
     $("kind").value="todo";
-    renderFiles(job,language);
+    renderFiles(job,language,settings.manager);
     $("fileTools").scrollIntoView({block:"start"});
     $("kind").focus({preventScroll:true});
   };
@@ -385,15 +407,19 @@ function bindControls() {
     const item=job.items[index];
     if(target.matches(".one")) return command("retry",{index,mirrors:mirrors()});
     if(target.matches(".copyOne")) return copy(outputLink(item,$("mode").value));
-    if(target.matches("a") && target.href===mirrorURL(item,"datanodes")){
+    if(target.matches("a") && item.checked && !item.direct && target.href===mirrorURL(item,"datanodes")){
       event.preventDefault();
-      const url=target.href;
-      if(await command("opened",{index})) chrome.tabs.create({url});
+      const id=job.id;
+      // Request optional access in the actual click, before the popup closes.
+      // A denial still opens the ordinary host page for manual import.
+      const watch=target.matches(".dn") && settings.manager && !job.submitted && !job.restored &&
+        await chrome.permissions.request({permissions:["downloads"]}).catch(()=>false);
+      return command("opened",{id,index,watch});
     }
     if(target.matches(".importDN")) {
       const id=job.id;
-      try {await command("import",{id,index,link:await importDataNodes(item)});}
-      catch(error){feedback(error.message,true);}
+      try {await command("import",{id,index,started:await requestDataNodesImport(item)});}
+      catch(error){feedback(t(error.code==="denied"?"denied":"dnVerify"),true);}
     }
   };
   for(const [id,action] of [["copyAll","copy"],["save","save"],["send","send"]]){

@@ -59,9 +59,85 @@ static partial class Checks
         Manager Open(string key,HttpMessageHandler handler)=>new(Path.Combine(root,"retry-"+key),folder,handler);
         static string Id()=>Guid.NewGuid().ToString();
         static JsonElement Poll(Manager app)=>JsonSerializer.SerializeToElement(
-            Bridge.TestDispatch(app,JsonSerializer.SerializeToElement(new{type="poll"})));
+            Bridge.TestDispatch(app,JsonSerializer.SerializeToElement(new{type="poll"})),Store.Json);
         static HttpResponseMessage Ok()=>new(HttpStatusCode.OK){Content=new ByteArrayContent("good data"u8.ToArray())};
         static void Due(Transfer file)=>file.RetryAt=DateTime.UtcNow.AddSeconds(-1);
+
+        string tunnel="https://tunnel5.dlproxy.uk/download/"+new string('t',448)+"?sig="+new string('s',43);
+        const string nodePage="https://datanodes.to/abcd1234/part.rar";
+        Expect(HttpTransfers.DataNodesTunnel(new Uri(tunnel)) &&
+            !HttpTransfers.DataNodesTunnel(new Uri(tunnel.Replace(".uk/",".uk.example/"))) &&
+            !HttpTransfers.DataNodesTunnel(new Uri(tunnel.Replace("?sig=","?redirect="))) &&
+            !HttpTransfers.DataNodesTunnel(new Uri(tunnel.Replace("tunnel5","other"))),
+            "Only the numbered, signed DataNodes download endpoint gets tunnel handling");
+        var tunnelPeer=new RetryPeer((request,i)=>{
+            if(request.Headers.Range!=null || request.RequestUri?.AbsoluteUri!=tunnel)
+                throw new Exception("Unexpected segmented or mirror request");
+            if(i==1){
+                var busy=new HttpResponseMessage(HttpStatusCode.ServiceUnavailable);
+                busy.Headers.RetryAfter=new RetryConditionHeaderValue(TimeSpan.FromSeconds(5));
+                return busy;
+            }
+            return Ok();
+        });
+        using(var app=Open("dataNodesTunnel",tunnelPeer)){
+            app.Configure(new(){Mode=DownloadMode.FullSpeed});
+            app.Add(Id(),"DataNodes",[new("part.rar",[tunnel],DataNodes:nodePage)]);
+            var file=app.List().Single();
+            var start=DateTime.UtcNow;
+            app.Tick();await Wait(app);
+            Expect(file.State=="Waiting" && file.RetryAt>=start.AddSeconds(5) && tunnelPeer.Requests==1,
+                "The tunnel observes Retry-After without submitting another range or mirror");
+            // The next instance gets a fresh HTTP budget. Its saved deadline
+            // is advanced below to exercise the retry without a real delay.
+        }
+        using(var app=Open("dataNodesTunnel",tunnelPeer)){
+            var file=app.List().Single();
+            Due(file);app.Tick();await Wait(app);
+            Expect(file.State=="Complete" && file.Bytes==9 && tunnelPeer.Requests==2 &&
+                File.ReadAllText(Path.Combine(app.Folder(file),file.Name))=="good data",
+                "A signed DataNodes transfer starts with an ordinary GET even in Full Speed");
+        }
+
+        foreach(var code in new[]{HttpStatusCode.RequestedRangeNotSatisfiable,HttpStatusCode.PartialContent}){
+            var ranged=new RetryPeer((request,i)=>{
+                if(i==1 && request.Headers.Range!=null){
+                    var refused=new HttpResponseMessage(code){Content=new ByteArrayContent([1,2])};
+                    if(code==HttpStatusCode.PartialContent)refused.Content.Headers.ContentRange=new ContentRangeHeaderValue(1,2,8);
+                    return refused;
+                }
+                if(i==2 && request.Headers.Range==null)return Ok();
+                throw new Exception("Unexpected plain GET fallback");
+            });
+            using var app=Open("plain-"+code,ranged);
+            app.Add(Id(),"Archive",[new("part.rar",[original],Page:page)]);
+            app.Tick();await Wait(app);
+            var file=app.List().Single();
+            Expect(file.State=="Complete" && file.Bytes==9 && ranged.Requests==2 &&
+                File.ReadAllText(Path.Combine(app.Folder(file),file.Name))=="good data",
+                $"Clean single GET after {code} writes no rejected range bytes");
+        }
+
+        var refusedHost=new RetryPeer((_,_)=>new(HttpStatusCode.Forbidden));
+        using(var app=Open("refreshbacklog",refusedHost)){
+            app.Configure(new(){Simultaneous=12});
+            var inputs=Enumerable.Range(1,150).Select(n=>new Input($"batch.part{n:000}.rar",
+                [$"https://dl.fuckingfast.co/dl/fixture-{n}"],Page:page)).ToArray();
+            app.Add(Id(),"Queue",inputs);
+            for(int i=0;i<13;i++){app.Tick();await Wait(app);}
+            var items=app.List().OrderBy(t=>t.RetryAt).ToArray();
+            var requests=Poll(app).GetProperty("renew");
+            Expect(requests.GetArrayLength()==6 && requests[0].GetProperty("failedHost").GetString()=="FuckingFast" &&
+                !requests.GetRawText().Contains("fixture-") && items.All(t=>t.State=="Refresh" && t.RetryCount==1),
+                "A 150-file refusal identifies the provider without leaking signed URLs");
+            foreach(var file in items)file.RetryAt=DateTime.UtcNow.AddMinutes(-4);
+            foreach(var file in items.Take(6))app.Control(file.Id,"renew","https://mirror.test/next");
+            app.Tick();await Wait(app);
+            Expect(items.Skip(6).All(t=>t.State=="Refresh" && t.RetryCount==1) && refusedHost.Requests==156,
+                "Unserved volumes do not spend retry attempts behind the first browser checks");
+            Expect(Poll(app).GetProperty("renew")[0].GetProperty("id").GetString()==items[6].Id,
+                "Newly rejected sources go behind files still waiting for a mirror");
+        }
 
         var data=RandomNumberGenerator.GetBytes(16384);
         var digest=Convert.ToHexString(SHA256.HashData(data));

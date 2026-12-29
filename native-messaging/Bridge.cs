@@ -194,6 +194,15 @@ static class Bridge
     internal static object TestDispatch(Manager app,JsonElement command)=>
         Dispatch(app,command,()=>throw new Exception("Unexpected manager approval prompt"));
 #endif
+    // Do not include signed URLs, query strings or arbitrary origins in a status.
+    static string? Provider(Transfer? file){
+        if(file==null || file.Torrent || !Uri.TryCreate(file.Sources.FirstOrDefault(),UriKind.Absolute,out var uri))return null;
+        var host=uri.Host;
+        if(host=="fuckingfast.co" || host.EndsWith(".fuckingfast.co",StringComparison.Ordinal))return "FuckingFast";
+        if(HttpTransfers.DataNodesTunnel(uri) || host.EndsWith(".datanodes.to",StringComparison.Ordinal) ||
+            host.EndsWith(".datanodes.net",StringComparison.Ordinal))return "DataNodes";
+        return host.EndsWith(".fetchio.cc",StringComparison.Ordinal)?"Fetchio":null;
+    }
     static object Dispatch(Manager m,JsonElement cmd,Action show){
         string Get(string key)=>cmd.GetProperty(key).GetString()!;
         switch(Get("type")){
@@ -235,13 +244,15 @@ static class Bridge
                     failed=g.Count(t=>t.State=="Failed" || t.ExtractionFailed),
                     issueIndex=problem==null?(int?)null:g.TakeWhile(t=>t!=problem).Count()+1,
                     issueName=problem?.Name,
-                    issue=problem?.Detail ?? (blocked?$"Scheduled from {settings.StartHour:00}:00":null),
+                    // Blocked torrent member names stay in the local details dialog.
+                    issue=problem?.IssueCode=="UnsafeTorrent"?null:problem?.Detail ?? (blocked?$"Scheduled from {settings.StartHour:00}:00":null),
+                    issueHost=Provider(problem),
                     issueCode=problem?.IssueCode ?? (problem==null && blocked?"Schedule":null),
                     state=current
                     };
                 }).ToArray();
-                var renew=all.Where(t=>t.State=="Refresh" && t.RetryAt<=DateTime.UtcNow).Take(6)
-                    .Select(t=>new{t.Id,t.Name,t.Page,t.DataNodes,t.FileKeeper,t.Renewals}).ToArray();
+                var renew=m.BrowserRenewals()
+                    .Select(t=>new{t.Id,t.Name,t.Page,t.DataNodes,t.FileKeeper,t.Renewals,failedHost=Provider(t)}).ToArray();
                 return new {fitGirlMagnet=true,onlineShare=true,browserTorrent=true,catalogMagnet=true,selectiveRepack=true,fileKeeperTorrent=true,audioPacks=true,youTube=true,mediaFile=true,progress,renew,batches=all.Select(t=>t.Batch).Distinct().ToArray(),gaming=m.Settings.Gaming,busy=all.Any(t=>t.Busy),pending=all.Any(t=>t.Busy || t.State is "Queued" or "Waiting" or "Refresh")};
             }
             case "renew":

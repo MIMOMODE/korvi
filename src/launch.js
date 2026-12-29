@@ -4,8 +4,9 @@ import {createNative,reconcileTransfer} from "./core/native.js";
 import {directReady} from "./core/jdownloader.js";
 import {sites} from "./core/sources.js";
 import {chooseLanguage,problem,msg} from "./core/i18n.js";
-import {sourceURL,mirrorURL} from "./core/links.js";
-import {dataNodesDirect} from "./core/datanodes.js";
+import {mirrorURL,sourceURL} from "./core/links.js";
+import {beginDataNodesImport,dataNodesEndpoint,dataNodesOnlyReady,dataNodesQuery,dataNodesSelection,eligibleVolume,importDataNodes,importWindow} from "./core/datanodes.js";
+import {followDataNodes,receiveDataNodes,watchedItem,watchedTab} from "./core/datanodes-tab.js";
 import {completedAttachment,fileHost} from "./core/browser-torrent.js";
 import {fromHostTab,knownHost} from "./core/article-resolver.js";
 import {newJob,run} from "./core/runner.js";
@@ -218,6 +219,7 @@ async function openResult(id){
   const cached=results.find(g=>g.id===id);
   if(cached) {
     job=structuredClone(cached);
+    disarmDataNodes();
     job.restored=true;
     job.settings={...job.settings,auto:false,manager:settings.manager,remote:settings.remote};
     await save();
@@ -247,6 +249,22 @@ function pageStatus(url) {
 async function dispatch(action,sender) {
   await ready;
   if(sender.id!==chrome.runtime.id) throw problem("badUrl");
+  if(action.type==="dnStep"){
+    if(controller || sender.frameId!==0 || !watchedTab(job,sender.tab?.id,sender.url) ||
+       action.nonce!==job.watchDN.nonce || !["download1","download2"].includes(action.step) ||
+       !await chrome.permissions.contains({permissions:["downloads"]}))return false;
+    const step=action.step==="download1"?1:2;
+    // The post-countdown page only displays a name. Require the preceding
+    // verified file ID from the same tab and watch before granting step two.
+    if(step!==job.watchDN.step+1)return false;
+    job.watchDN.step=step;
+    if(step===2){
+      job.watchDN.requestedAt=Date.now();
+      if(job.watchDN.only)checkReceipt(job.watchDN);
+    }
+    await save(false);
+    return true;
+  }
   if(sender.url!==popup) {
     if(sender.frameId!==0 || !sender.tab?.id || !matches.includes(new URL(sender.url).origin+"/*")) throw problem("badUrl");
     const address=sourceURL(sender.url);
@@ -299,6 +317,10 @@ async function dispatch(action,sender) {
   }
   if(action.type==="prefs"){
     settings=preferences({...settings,...action.patch,remote:settings.remote});
+    if((job?.watchDN || job?.dnSendUntil) && !settings.manager){
+      disarmDataNodes();
+      await save();
+    }
     const disarm=job?.watchTorrent && !autoTorrents(settings);
     if(disarm)delete job.watchTorrent;
     const stopAuto=job && !settings.auto && job.settings.auto;
@@ -320,7 +342,12 @@ async function dispatch(action,sender) {
     return;
   }
   if(action.type==="stop"){
-    if(job?.id===action.id && job.phase!=="sending"){
+    if(job && job.id===action.id && job.phase!=="sending"){
+      if(job.watchDN){
+        disarmDataNodes();
+        await save();
+        return;
+      }
       if(line.games.length) line.paused=true;
       controller?.abort();
     }
@@ -330,6 +357,18 @@ async function dispatch(action,sender) {
   if(controller) throw problem("busy");
   if(action.type==="queueOpen") return openResult(action.id);
   if(action.type==="reset"){job=null;await save();return;}
+  if(action.type==="dnList"){
+    if(!settings.manager)throw problem("dnManager");
+    if(job || nextGame(line))throw problem("busy");
+    const items=dataNodesSelection(action.urls);
+    // Keep the user's private links in session storage only. The normal
+    // popup Start still owns permission, tab tracking and native submission.
+    job={...newJob(new URL("https://datanodes.to/"),{...settings,auto:false,mirrors:false}),
+      title:items[0].name+(items.length>1?" +"+(items.length-1):""),
+      items,phase:"choosing",dnList:true,forgotten:true};
+    await save();
+    return;
+  }
   if(action.type==="refresh" || (action.type==="restore" && job?.id===action.id)){
     if(!job || job.id!==action.id) throw problem("noFiles");
     job=newJob(sourceURL(job.url),{...job.settings,auto:false},record(job),job.mirrors);
@@ -349,7 +388,12 @@ async function dispatch(action,sender) {
     return;
   }
   if(!job || job.id!==action.id) throw problem("noFiles");
+  if(job.dnList && (["retry","backup","verify","import","opened"].includes(action.type) ||
+      action.type==="send" && action.mode!=="dnOnly"))throw problem("dnListFormat");
   const item=job.items[action.index];
+  if(watchedItem(job) && (["opened","send","retry","backup","fitGirlTorrent"].includes(action.type) ||
+     job.watchDN.only && action.type==="import"))
+    throw problem("dnBusy");
   switch(action.type){
     case "fitGirlTorrent": {
       if(!settings.manager || !job.fitGirlTorrent || job.submitted || action.confirmed!==true ||
@@ -378,6 +422,7 @@ async function dispatch(action,sender) {
       break;
     }
     case "select":
+      disarmDataNodes();
       for(const i of action.indices) if(job.items[i]) job.items[i].checked=!!action.value;
       if(job.phase!=="choosing"){
         const selected=chosen(job);
@@ -398,21 +443,39 @@ async function dispatch(action,sender) {
       }
       if(action.type==="send"){
         job.settings={...job.settings,manager:settings.manager,remote:settings.remote};
+        if(action.mode==="dnOnly"){
+          const indices=job.items.flatMap((i,n)=>i.checked?[n]:[]);
+          if(!settings.manager || job.restored || job.submitted || job.review || !indices.length ||
+             !Array.isArray(action.indices) || indices.length!==action.indices.length ||
+             indices.some((n,k)=>action.indices[k]!==n || !eligibleVolume(job.items[n])))throw problem("dnMismatch");
+          disarmDataNodes();
+          job.problem=null;
+          const index=indices.find(n=>!dataNodesOnlyReady(job.items[n]));
+          if(index===undefined){start({type:"send",mode:"dnOnly"});return;}
+          if(!await chrome.permissions.contains({permissions:["downloads"]}))throw problem("denied");
+          await openDataNodes(index,true,true);
+          job.phase="partialJob";
+          break;
+        }
         if(!["direct","readyOnly","page","datanodes","filekeeper"].includes(action.mode)) throw problem("badUrl");
         if(job.submitted && !action.confirmed) throw problem("tried");
       }
       start(action);
       return;
-    case "opened":
-      if(!item || !mirrorURL(item,"datanodes")) throw problem("dnMismatch");
-      item.dnStarted=Date.now();
+    case "opened": {
+      if(!item?.checked || item.direct) throw problem("dnMismatch");
+      const watch=action.watch===true && settings.manager && !job.restored && !job.submitted &&
+        await chrome.permissions.contains({permissions:["downloads"]});
+      await openDataNodes(action.index,watch,false);
       break;
-    case "import":
-      if(!item?.dnStarted || !dataNodesDirect(action.link)) throw problem("dnMismatch");
-      Object.assign(item,{direct:action.link,state:"ready",provider:"datanodes",dnIssue:"",mirrorError:""});
-      job.phase=chosen(job).every(directReady) ? "complete" : "partialJob";
-      job.problem=null;
+    }
+    case "import": {
+      if(!item?.checked || item.direct) throw problem("dnMismatch");
+      const direct=await importDataNodes(item,action.started);
+      disarmDataNodes();
+      applyDataNodes(item,direct);
       break;
+    }
     default: throw problem("badUrl");
   }
   await save();
@@ -455,6 +518,10 @@ chrome.tabs.onUpdated?.addListener(async (id,change,tab)=>{
   if(change.status!=="complete" || !tab.url)return;
   try{
     await ready;
+    if(job?.watchDN?.tabId===id){
+      await followDataNodes(job,tab);
+      return;
+    }
     const source=pendingHost(tab.url);
     if(!source)return;
     const file=await fromHostTab(source,tab,true);
@@ -466,9 +533,139 @@ chrome.tabs.onUpdated?.addListener(async (id,change,tab)=>{
     }).catch(()=>{});
   }catch{/* Closing or navigating the host leaves manual retry available. */}
 });
+function disarmDataNodes(){
+  delete job.watchDN;
+  delete job.dnSendUntil;
+}
+// Reuse only the tab opened for this selection. A closed tab, navigation
+// elsewhere or an expired watch ends the sequence without a partial post.
+async function openDataNodes(index,watch,only,previous){
+  const item=job.items[index],page=mirrorURL(item,"datanodes");
+  if(!page)throw problem("dnMismatch");
+  delete job.watchDN;
+  const at=Date.now(),expires=previous?.expires ?? at+importWindow;
+  if(at>=expires)throw problem("dnStopped");
+  const tab=previous ? await chrome.tabs.update(previous.tabId,{url:page}) : await chrome.tabs.create({url:page});
+  beginDataNodesImport(item,at);
+  if(!watch)return;
+  if(!Number.isInteger(tab?.id) || tab.incognito || previous && tab.id!==previous.tabId)
+    throw problem("dnStopped");
+  installDownloadListener();
+  job.watchDN={at,started:item.dnStarted,expires,index,tabId:tab.id,page,only,step:0,nonce:crypto.randomUUID()};
+  if(tab.status==="complete" && (!previous || tab.url===page))void followDataNodes(job,tab).catch(()=>{});
+}
+async function continueDataNodes(previous){
+  const tab=await chrome.tabs.get(previous.tabId);
+  if(tab.incognito || tab.pendingUrl || tab.id!==previous.tabId ||
+     (tab.url!==previous.page && !dataNodesEndpoint(tab.url)) ||
+     !settings.manager || !job.settings.manager || job.submitted || job.review || job.restored ||
+     !await chrome.permissions.contains({permissions:["downloads"]}) || Date.now()>=previous.expires)
+    throw problem("dnStopped");
+  const next=job.items.findIndex(i=>i.checked && !dataNodesOnlyReady(i));
+  if(next<0)return true;
+  await openDataNodes(next,true,true,previous);
+  job.phase="partialJob";
+  return false;
+}
+function applyDataNodes(item,direct){
+  Object.assign(item,{direct,state:"ready",provider:"datanodes",dnIssue:"",mirrorError:"",
+    dnStarted:undefined,mirrorIssue:undefined,status:undefined,stage:undefined});
+  job.phase=chosen(job).every(directReady) ? "complete" : "partialJob";
+  job.problem=null;
+}
+chrome.tabs.onRemoved?.addListener(id=>{
+  queue=queue.then(async()=>{
+    await ready;
+    if(job?.watchDN?.tabId!==id)return;
+    if(job.watchDN.only)job.problem=msg("dnStopped");
+    disarmDataNodes();
+    await save();
+  }).catch(()=>{});
+});
+chrome.permissions?.onRemoved?.addListener(change=>{
+  if(!change.permissions?.includes("downloads"))return;
+  queue=queue.then(async()=>{
+    await ready;
+    if(!job?.watchDN && !job?.dnSendUntil)return;
+    disarmDataNodes();
+    job.problem=msg("denied");
+    await save();
+  }).catch(()=>{});
+});
+
+// Filename, final URL and the browser's safety verdict can arrive in
+// separate events. Queue serialisation makes the first matching event win.
+function checkReceipt(watch,pass=0){
+  const waits=[5500,2500,6000,12000];
+  const timer=setTimeout(async()=>{
+    const item=watchedItem(job);
+    if(controller || !item || job.watchDN!==watch)return;
+    try{
+      if(!await chrome.permissions.contains({permissions:["downloads"]}))return;
+      const matches=await chrome.downloads.search(dataNodesQuery(item.name,watch.requestedAt));
+      if(job?.watchDN!==watch)return;
+      for(const file of matches)browserFile(file.id);
+      if(pass+1<waits.length)checkReceipt(watch,pass+1);
+      else if(!matches.length){
+        job.problem=msg("noDownload");
+        await save(false);
+      }
+    }catch{
+      if(job?.watchDN===watch){
+        job.problem=msg("dnReadFailed");
+        await save(false).catch(()=>{});
+      }
+    }
+  },waits[pass]);
+  timer.unref?.();
+}
+function browserFile(id){
+  queue=queue.then(async()=>{
+    await ready;
+    if(controller || !watchedItem(job))return;
+    const result=await receiveDataNodes(job,id);
+    if(!result)return;
+    if(result.pauseFailed || result.wrongHost || result.invalidReceipt){
+      disarmDataNodes();
+      job.problem=msg(result.invalidReceipt?"dnReceiptFailed":result.wrongHost?"dnMismatch":"dnPause");
+      await save();
+      return;
+    }
+    const {item,direct,pausedHere}=result;
+    const previous=job.watchDN;
+    delete job.watchDN;
+    applyDataNodes(item,direct);
+    let resume=job.phase==="complete" && Date.now()<job.dnSendUntil &&
+      settings.manager && job.settings.manager && !job.review;
+    if(previous.only){
+      try{resume=await continueDataNodes(previous);}
+      catch{
+        resume=false;
+        disarmDataNodes();
+        job.problem=msg("dnStopped");
+      }
+    }
+    if(job.phase==="complete")disarmDataNodes();
+    try{await save();}
+    catch(error){
+      if(pausedHere)await chrome.downloads.resume(id).catch(()=>{});
+      throw error;
+    }
+    if(resume)start({type:"send",mode:previous.only?"dnOnly":"direct"});
+  }).catch(async()=>{
+    if(!watchedItem(job))return;
+    job.problem=msg("dnReadFailed");
+    await save(false).catch(()=>{});
+  });
+}
+function downloadCreated(record){
+  if(record.state==="in_progress")browserFile(record.id);
+}
 // Optional downloads permission is requested only on the matching host
 // action. Filter by event ID, filename and start time before reading a record.
 function downloadCompleted(delta){
+  if(delta.filename || delta.finalUrl || delta.danger || ["in_progress","complete"].includes(delta.state?.current))
+    browserFile(delta.id);
   if(delta.state?.current!=="complete")return;
   queue=queue.then(async()=>{
     await ready;
@@ -480,6 +677,8 @@ function downloadCompleted(delta){
   }).catch(()=>{});
 }
 function installDownloadListener(){
+  const created=chrome.downloads?.onCreated;
+  if(created && !created.hasListener(downloadCreated))created.addListener(downloadCreated);
   const event=chrome.downloads?.onChanged;
   if(event && !event.hasListener(downloadCompleted))event.addListener(downloadCompleted);
 }

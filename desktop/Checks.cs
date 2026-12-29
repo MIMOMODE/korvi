@@ -70,6 +70,7 @@ static partial class Checks
             await MediaExportChecks.Run(root,Expect);
             await MediaFileChecks.Run(root,Expect);
             DiagnosticsTests();
+            await ConnectionTests(root);
             await BudgetTests();
             var fake=new Peer();
             var http=new HttpTransfers(()=>0,fake);
@@ -248,6 +249,14 @@ static partial class Checks
             var torrent=Torrent.Load(payload);
             var id=Torrents.Identity(torrent,null);
             Expect(id.Length==40,"Parse torrent info hash");
+            var script=Torrent.Load(Encoding.ASCII.GetBytes("d4:infod6:lengthi4e4:name8:demo.bat12:piece lengthi16384e6:pieces20:")
+                .Concat(SHA1.HashData("test"u8)).Concat("ee"u8.ToArray()).ToArray());
+            try{Torrents.Identity(script,null);throw new Exception("Accepted script");}
+            catch(InvalidDataException e){
+                Expect(ErrorAdvice.Explain(e).Contains("demo.bat") && ErrorAdvice.Explain(e).Contains("script") &&
+                    ErrorAdvice.Code(e)=="UnsafeTorrent" && !Encoding.UTF8.GetString(Bridge.Rejected(e)).Contains("demo.bat"),
+                    "Name the blocked torrent file locally without leaking paths into bridge errors");
+            }
             await Reject(()=>Task.Run(()=>Torrents.Identity(torrent,new string('a',40))),"Reject wrong torrent identity");
             using var tm=new Torrents(Path.Combine(root,"meta"),new HttpTransfers(()=>0,new Peer{Content=payload}));
             var review=new Transfer{Torrent=true,Sources=["https://plain.test/real.torrent"]};

@@ -63,8 +63,8 @@ static partial class Checks
                 var items=again.List();
                 Expect(items.Length==2 && items.Select(t=>t.YouTubeFormat).SequenceEqual(["mp4","mp3"]) &&
                     items.All(t=>t.Captured && t.Sources.SequenceEqual([url])) &&
-                    items[0].DownloadRoot==Path.Combine(folder,"videos") && items[1].DownloadRoot==Path.Combine(folder,"music"),
-                    "Restart preserves each format, canonical ID and category folder");
+                    again.Folder(items[0])==Path.Combine(folder,"videos") && again.Folder(items[1])==Path.Combine(folder,"music"),
+                    "Restart preserves each format, canonical ID and exact custom category folder");
             }
             if(Environment.GetEnvironmentVariable("KORVI_TEST_YOUTUBE_ID") is {Length:>0} liveId)
                 await YouTubeSmokeTest(folder,liveId);

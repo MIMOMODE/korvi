@@ -40,7 +40,8 @@ export function classify(name) {
   // In standard volume names the text before the site marker is a title.
   const tag=clean.includes("fitgirl repacks site") && !/^fg (selective|optional|dlcs?) /.test(clean)
     ? clean.split("fitgirl repacks site").at(-1).trim() : clean.replace(/ fitgirl repacks site.*$/,"");
-  const optional=/(?:^| )optional(?: |$)/.test(tag) ||
+  const texturePack=/ (?:hd|4k|high resolution) textures? pack fitgirl repacks site$/.test(clean);
+  const optional=texturePack || /(?:^| )optional(?: |$)/.test(tag) ||
     /^(?:fg )?(?:bonus|soundtracks?)(?: |$)/.test(tag);
   const match=tag.match(/(?:^| )(?:selective|languages?|lang|voice ?packs?|voices?|audio)(?: |$)(.*)/);
   const suffix=match?.[1] ?? (optional ? tag.split("optional ").at(-1) : "");

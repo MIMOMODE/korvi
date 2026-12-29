@@ -9,7 +9,7 @@ namespace Korvi;
 static partial class Checks
 {
     static async Task ArticleTests(string root,byte[] metadata){
-        await KeeperTests();
+        await KeeperTests(root);
         const string match="Resident Evil 4 (2023): Gold Edition – v1.5.0.0 + 26 DLCs";
         Expect(Torrents.FitGirlTitleMatches(match,"Resident Evil 4 (2023) [FitGirl Repack]"),"FitGirl release preserves the game year");
         Expect(!Torrents.FitGirlTitleMatches(match,"Resident Evil 4 [FitGirl Repack]") &&

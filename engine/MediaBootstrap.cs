@@ -60,7 +60,7 @@ internal static class MediaBootstrap
         using var http=new HttpClient(new SocketsHttpHandler{
             UseCookies=false,AllowAutoRedirect=false,ConnectTimeout=TimeSpan.FromSeconds(20)
         }){Timeout=Timeout.InfiniteTimeSpan};
-        http.DefaultRequestHeaders.UserAgent.ParseAdd("Korvi-Setup/1.3");
+        http.DefaultRequestHeaders.UserAgent.ParseAdd($"Korvi-Setup/{typeof(MediaTools).Assembly.GetName().Version!.ToString(3)}");
         await EnsureAt(Bridge.Root,http,progress,ct).ConfigureAwait(false);
     }
 
